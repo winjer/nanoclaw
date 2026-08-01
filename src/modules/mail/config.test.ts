@@ -1,5 +1,9 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
+vi.mock('../../env.js', () => ({
+  readEnvFile: vi.fn(() => ({})),
+}));
+
 const ENV_KEYS = [
   'NANOCLAW_PROTON_BRIDGE_HOST',
   'NANOCLAW_PROTON_IMAP_PORT',
