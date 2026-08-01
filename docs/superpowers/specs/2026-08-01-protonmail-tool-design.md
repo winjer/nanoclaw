@@ -197,9 +197,14 @@ The sweep is a NanoClaw scheduled task, not code:
 
 ```bash
 ncl tasks create --group ag-1785265748252-y05x4i \
-  --name "mail sweep" --recurrence "*/30 * * * *" \
+  --name "mail sweep" --recurrence "0 8,18 * * *" \
   --prompt "<current triage policy>"
 ```
+
+**Cadence: twice daily at most.** This is a deliberate ceiling, not a starting
+point. It keeps agent runs cheap, and it makes `--since`'s day granularity a
+non-issue — with sweeps ~12 hours apart, a date-resolution filter is adequate and
+the unread flag defines the queue precisely enough on its own.
 
 Triage policy evolves via `ncl tasks update --prompt`; `ncl tasks pause` is the off
 switch. No rules live in the skill.
