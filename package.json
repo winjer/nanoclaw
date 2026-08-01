@@ -39,6 +39,7 @@
     "imapflow": "1.0.191",
     "kleur": "^4.1.5",
     "mailparser": "3.7.2",
+    "nodemailer": "6.9.16",
     "pino": "9.6.0",
     "qrcode": "1.5.4",
     "yaml": "^2.9.0"
@@ -49,6 +50,7 @@
     "@types/html-to-text": "^9.0.4",
     "@types/mailparser": "3.4.5",
     "@types/node": "^22.10.0",
+    "@types/nodemailer": "6.4.17",
     "eslint": "^9.35.0",
     "eslint-plugin-no-catch-all": "^1.1.0",
     "globals": "^15.12.0",

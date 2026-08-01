@@ -44,6 +44,9 @@ importers:
       mailparser:
         specifier: 3.7.2
         version: 3.7.2
+      nodemailer:
+        specifier: 6.9.16
+        version: 6.9.16
       pino:
         specifier: 9.6.0
         version: 9.6.0
@@ -69,6 +72,9 @@ importers:
       '@types/node':
         specifier: ^22.10.0
         version: 22.19.17
+      '@types/nodemailer':
+        specifier: 6.4.17
+        version: 6.4.17
       eslint:
         specifier: ^9.35.0
         version: 9.39.4
@@ -706,6 +712,9 @@ packages:
 
   '@types/node@22.19.17':
     resolution: {integrity: sha512-wGdMcf+vPYM6jikpS/qhg6WiqSV/OhG+jeeHT/KlVqxYfD40iYJf9/AE1uQxVWFvU7MipKRkRv8NSHiCGgPr8Q==}
+
+  '@types/nodemailer@6.4.17':
+    resolution: {integrity: sha512-I9CCaIp6DTldEg7vyUTZi8+9Vo0hi1/T8gv3C89yk1rSAAzoKQ8H8ki/jBYJSFoH/BisgLP8tkZMlQ91CIquww==}
 
   '@types/qrcode@1.5.6':
     resolution: {integrity: sha512-te7NQcV2BOvdj2b1hCAHzAoMNuj65kNBMz0KBaxM6c3VGBOhU0dURQKOtH8CFNI/dsKkwlv32p26qYQTWoB5bw==}
@@ -2621,6 +2630,10 @@ snapshots:
   '@types/node@22.19.17':
     dependencies:
       undici-types: 6.21.0
+
+  '@types/nodemailer@6.4.17':
+    dependencies:
+      '@types/node': 22.19.17
 
   '@types/qrcode@1.5.6':
     dependencies:
