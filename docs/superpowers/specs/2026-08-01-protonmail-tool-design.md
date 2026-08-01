@@ -260,6 +260,7 @@ against a fake IMAP server rather than Proton:
 ## Dependencies
 
 - `imapflow` — IMAP client
+- `mailparser` — MIME parsing for `read` (text part selection, attachment names)
 - `nodemailer` — SMTP send
 - An HTML-to-text converter for `read`
 

@@ -36,7 +36,9 @@
     "chat": "4.29.0",
     "cron-parser": "5.5.0",
     "html-to-text": "9.0.5",
+    "imapflow": "1.0.191",
     "kleur": "^4.1.5",
+    "mailparser": "3.7.2",
     "pino": "9.6.0",
     "qrcode": "1.5.4",
     "yaml": "^2.9.0"
@@ -45,6 +47,7 @@
     "@eslint/js": "^9.35.0",
     "@types/better-sqlite3": "^7.6.12",
     "@types/html-to-text": "^9.0.4",
+    "@types/mailparser": "3.4.5",
     "@types/node": "^22.10.0",
     "eslint": "^9.35.0",
     "eslint-plugin-no-catch-all": "^1.1.0",
