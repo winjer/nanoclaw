@@ -101,7 +101,7 @@ Eight verbs, registered via `registerResource`.
 | Command | Arguments | Returns |
 |---|---|---|
 | `ncl mail folders` | — | Folder list with message and unseen counts |
-| `ncl mail search` | `--query --folder --unread --from --since --limit` | Message summaries: handle, from, subject, date, flags, snippet |
+| `ncl mail search` | `--query --folder --unread --from --since --limit` | Message summaries: handle, from, subject, date, flags |
 | `ncl mail headers <id>` | `--raw` | Header set for the message |
 | `ncl mail read <id>` | `--full` | Headers, text body, attachment names |
 | `ncl mail move <id>` | `--to <folder>` | New handle after the move |
@@ -163,7 +163,7 @@ Config keys, all added to the `src/config.ts` env allowlist:
 | `NANOCLAW_PROTON_USER` | Bridge username (the Proton address) |
 | `NANOCLAW_PROTON_PASSWORD` | Bridge-generated password — **not** the Proton account password |
 | `NANOCLAW_PROTON_SELF_ADDRESS` | The only address `send` can reach |
-| `NANOCLAW_PROTON_CERT_FINGERPRINT` | Pinned Bridge certificate |
+| `NANOCLAW_PROTON_BRIDGE_CERT` | Path to Bridge's certificate PEM, pinned as the sole trusted root |
 
 Three enforcement points, all host-side:
 
