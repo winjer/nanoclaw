@@ -23,7 +23,7 @@ rm -f container/agent-runner/src/mcp-tools/mail.instructions.md
 ## 3. Remove the dependencies
 
 ```bash
-pnpm remove imapflow mailparser html-to-text nodemailer @types/mailparser @types/nodemailer
+pnpm remove imapflow mailparser html-to-text nodemailer @types/html-to-text @types/mailparser @types/nodemailer
 ```
 
 ## 4. Remove the configuration

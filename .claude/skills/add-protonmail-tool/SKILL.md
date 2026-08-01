@@ -53,7 +53,7 @@ cp $SKILL/container/agent-runner/src/mcp-tools/mail.instructions.md \
 
 ```bash
 pnpm install imapflow@1.0.191 mailparser@3.7.2 html-to-text@9.0.5 nodemailer@6.9.16
-pnpm install -D @types/mailparser@3.4.5 @types/nodemailer@6.4.17
+pnpm install -D @types/html-to-text@9.0.4 @types/mailparser@3.4.5 @types/nodemailer@6.4.17
 ```
 
 ## 3. Reach-in: register the resource

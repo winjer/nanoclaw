@@ -64,7 +64,7 @@ importers:
         specifier: ^7.6.12
         version: 7.6.13
       '@types/html-to-text':
-        specifier: ^9.0.4
+        specifier: 9.0.4
         version: 9.0.4
       '@types/mailparser':
         specifier: 3.4.5
