@@ -28,12 +28,12 @@ export function htmlToPlainText(html: string): string {
   return convert(html, {
     wordwrap: false,
     selectors: [
-      { selector: 'h1', format: 'block', options: { uppercase: false } },
-      { selector: 'h2', format: 'block', options: { uppercase: false } },
-      { selector: 'h3', format: 'block', options: { uppercase: false } },
-      { selector: 'h4', format: 'block', options: { uppercase: false } },
-      { selector: 'h5', format: 'block', options: { uppercase: false } },
-      { selector: 'h6', format: 'block', options: { uppercase: false } },
+      { selector: 'h1', format: 'heading', options: { uppercase: false } },
+      { selector: 'h2', format: 'heading', options: { uppercase: false } },
+      { selector: 'h3', format: 'heading', options: { uppercase: false } },
+      { selector: 'h4', format: 'heading', options: { uppercase: false } },
+      { selector: 'h5', format: 'heading', options: { uppercase: false } },
+      { selector: 'h6', format: 'heading', options: { uppercase: false } },
       { selector: 'style', format: 'skip' },
       { selector: 'script', format: 'skip' },
       { selector: 'img', format: 'skip' },
