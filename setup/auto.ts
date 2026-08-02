@@ -339,8 +339,8 @@ async function main(): Promise<void> {
     agentProvider = await askAgentProviderChoice();
     setPickedProvider(agentProvider);
     let providerEntry = getSetupProvider(agentProvider);
-    if (agentProvider !== 'claude' && !providerEntry) {
-      // A non-claude provider picked from the hard-wired list isn't wired in
+    if (!providerEntry) {
+      // An installable provider picked from the hard-wired list isn't wired in
       // this install yet — install it by applying its `/add-<name>` SKILL.md
       // in-process via the directive engine (channel style, idempotent:
       // self-skips if already installed), rebuild the image (the container step

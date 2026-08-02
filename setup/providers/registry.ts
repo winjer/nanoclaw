@@ -17,7 +17,7 @@ import type { AssistContext } from '../lib/opencode-assist.js'; // type-only —
  *   - 'launched'    — the provider's debugger ran (user may have fixed things).
  *   - 'declined'    — the user said no; do NOT offer another debugger.
  *   - 'unavailable' — the provider's CLI can't be used here; the dispatcher
- *                     falls back to the guarded Claude offer (never install/sign-in).
+ *                     falls back to the guarded opencode offer (never install/sign-in).
  */
 export type FailureAssistResult = 'launched' | 'declined' | 'unavailable';
 
@@ -25,12 +25,12 @@ export interface SetupProviderEntry {
   value: string;
   label: string;
   hint: string;
-  /** Provider-owned auth walk-through (vault-only). Absent → standard auth step. */
+  /** Provider-owned auth walk-through (vault-only). Absent → dispatch throws (every entry must supply runAuth). */
   runAuth?: () => Promise<void>;
   /** Verifies the provider's payload is wired (files, barrels, Dockerfile pin). */
   runInstallCheck?: () => Promise<void>;
   /** Provider-owned interactive failure debugger. 'unavailable' → dispatcher
-   *  falls back to the guarded Claude offer (never install/sign-in). */
+   *  falls back to the guarded opencode offer (never install/sign-in). */
   offerFailureAssist?: (ctx: AssistContext, projectRoot: string) => Promise<FailureAssistResult>;
 }
 

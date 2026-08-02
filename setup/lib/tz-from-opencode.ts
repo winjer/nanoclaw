@@ -104,7 +104,7 @@ function queryOpencode(prompt: string): Promise<string | null> {
 }
 
 function extractTimezone(reply: string): string | null {
-  // Claude occasionally prefixes with a backtick or wraps in quotes despite
+  // opencode occasionally prefixes with a backtick or wraps in quotes despite
   // instructions; take the first line that looks like a zone.
   const lines = reply
     .split('\n')

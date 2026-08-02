@@ -56,12 +56,12 @@ export interface HandoffContext {
   completedSteps?: string[];
   /**
    * Key/value pairs of values collected so far. Callers should redact
-   * secrets before passing (e.g., show last 4 chars). Used to give Claude
+   * secrets before passing (e.g., show last 4 chars). Used to give opencode
    * the state of the operator's progress.
    */
   collectedValues?: Record<string, string>;
   /**
-   * Repo-relative paths Claude should consider reading. Always gets
+   * Repo-relative paths opencode should consider reading. Always gets
    * logs/setup.log and the relevant SKILL.md appended by the builder.
    */
   files?: string[];
