@@ -233,6 +233,20 @@ describe('createFolder', () => {
     const { createFolder } = await import('./client.js');
     await expect(createFolder('bogus')).rejects.toThrow('Command failed');
   });
+
+  it('rethrows an "already exists" message that is not paired with a NO response status', async () => {
+    // Defensive guard: only treat "already exists" text as the idempotent case
+    // when it rode in on a NO response, not any error that happens to mention
+    // that phrase.
+    const err = Object.assign(new Error('Command failed'), {
+      responseStatus: 'BAD',
+      responseText: 'already exists',
+    });
+    imap.mailboxCreate.mockRejectedValue(err);
+
+    const { createFolder } = await import('./client.js');
+    await expect(createFolder('Folders/Receipts')).rejects.toThrow('Command failed');
+  });
 });
 
 describe('setFlag', () => {

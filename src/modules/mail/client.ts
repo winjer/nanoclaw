@@ -198,8 +198,8 @@ export async function createFolder(path: string): Promise<{ path: string; create
       // replies with a plain `NO ... already exists` and no response code — so
       // imapflow throws instead. Detect that text ourselves so this stays
       // idempotent against the real server, not just spec-compliant ones.
-      const responseText = (e as { responseText?: unknown })?.responseText;
-      if (typeof responseText === 'string' && /already exists/i.test(responseText)) {
+      const { responseText, responseStatus } = e as { responseText?: unknown; responseStatus?: unknown };
+      if (responseStatus === 'NO' && typeof responseText === 'string' && /already exists/i.test(responseText)) {
         return { path, created: false };
       }
       throw e;
