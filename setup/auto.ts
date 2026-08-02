@@ -13,7 +13,7 @@
  *                          channel flow). The CLI scratch agent is always
  *                          "Terminal Agent".
  *   NANOCLAW_AGENT_PROVIDER preselect the setup provider and skip the picker
- *                          (for packaged flows). Example: claude.
+ *                          (for packaged flows). Example: opencode.
  *   NANOCLAW_SKIP          comma-separated step names to skip
  *                          (environment|container|onecli|auth|mounts|
  *                           service|cli-agent|timezone|channel|
@@ -21,7 +21,7 @@
  *
  * Timezone is auto-detected after the CLI agent step. UTC resolves are
  * confirmed with the user, and free-text replies fall through to a
- * headless `claude -p` call for IANA-zone resolution.
+ * headless `opencode run` call for IANA-zone resolution.
  */
 import { spawn, spawnSync } from 'child_process';
 import fs from 'fs';
@@ -70,7 +70,7 @@ type ChannelChoice = 'telegram' | 'discord' | 'whatsapp' | 'signal' | 'teams' | 
 
 async function main(): Promise<void> {
   // Make sure ~/.local/bin is on PATH for every child process we spawn.
-  // Installers we run mid-setup (OneCLI, claude) drop binaries there and
+  // Installers we run mid-setup (OneCLI, opencode) drop binaries there and
   // append a PATH line to the user's shell rc, but rc updates don't reach
   // an already-running Node process — so without this patch a freshly
   // installed `onecli` is invisible to a subsequent `runInheritScript`.
@@ -326,8 +326,8 @@ async function main(): Promise<void> {
 
   let agentProvider: string | undefined;
   if (!skip.has('auth')) {
-    // Agent runtime pick. Claude is the default and a no-op — choosing it
-    // runs the existing Claude auth flow unchanged. A branch provider walks
+    // Agent runtime pick. OpenCode is the registered default — choosing it
+    // runs its own auth flow. A branch provider walks
     // its own auth (e.g. Codex: ChatGPT subscription or API key, vault-only)
     // and verifies its payload is wired. The pick installs and authenticates
     // the runtime; it is NOT an install-wide default — and it is NOT a
@@ -376,12 +376,11 @@ async function main(): Promise<void> {
       await import(`./providers/${agentProvider}.js`);
       providerEntry = getSetupProvider(agentProvider);
     }
-    if (providerEntry?.runAuth) {
-      await providerEntry.runAuth();
-      await providerEntry.runInstallCheck?.();
-    } else {
-      await runAuthStep();
+    if (!providerEntry?.runAuth) {
+      throw new Error('No setup provider registered with runAuth');
     }
+    await providerEntry.runAuth();
+    await providerEntry.runInstallCheck?.();
     // Persist the pick as the instance-wide default so every future group
     // (channel-approved, ncl-created) is created on this provider. Read from
     // .env at host start; per-group `ncl groups config update --provider` wins.
@@ -612,7 +611,7 @@ async function main(): Promise<void> {
     if (!res.ok) {
       const notes: string[] = [];
       if (res.terminal?.fields.CREDENTIALS !== 'configured') {
-        notes.push("• Your Claude account isn't connected. Re-run setup and try again.");
+        notes.push("• Your OpenCode account isn't connected. Re-run setup and try again.");
       }
       const service = res.terminal?.fields.SERVICE;
       if (service === 'running_other_checkout') {
@@ -638,7 +637,7 @@ async function main(): Promise<void> {
         note(notes.join('\n'), "What's left");
       }
       // "What's left" is a soft failure — we don't abort like fail(), but the
-      // user is still stuck and a fix is exactly what claude-assist is for.
+      // user is still stuck and a fix is exactly what opencode-assist is for.
       const summary = notes
         .map((n) => n.replace(/^•\s*/, '').split('\n')[0].trim())
         .filter(Boolean)
@@ -880,258 +879,13 @@ async function askAgentProviderChoice(): Promise<string> {
   return choice;
 }
 
-async function runAuthStep(): Promise<void> {
-  if (anthropicSecretExists()) {
-    p.log.success(brandBody('Your Claude account is already connected.'));
-    setupLog.step('auth', 'skipped', 0, { REASON: 'secret-already-present' });
-    return;
-  }
-
-  // Custom Anthropic-compatible endpoint flow. Both URL and token must be set;
-  // OneCLI stores the token as a generic Bearer secret keyed to the URL host,
-  // so the container only ever sees ANTHROPIC_BASE_URL + a placeholder.
-  const customBaseUrl = process.env.NANOCLAW_ANTHROPIC_BASE_URL?.trim();
-  const customAuthToken = process.env.NANOCLAW_ANTHROPIC_AUTH_TOKEN?.trim();
-  if (customBaseUrl && customAuthToken) {
-    await runCustomEndpointAuth(customBaseUrl, customAuthToken);
-    return;
-  }
-
-  const method = ensureAnswer(
-    await brightSelect({
-      message: 'How would you like to connect to Claude?',
-      options: [
-        {
-          value: 'subscription',
-          label: 'Sign in with my Claude subscription',
-          hint: 'recommended if you have Pro or Max',
-        },
-        {
-          value: 'oauth',
-          label: 'Paste an OAuth token I already have',
-          hint: 'sk-ant-oat…',
-        },
-        {
-          value: 'api',
-          label: 'Paste an Anthropic API key',
-          hint: 'pay-per-use via console.anthropic.com',
-        },
-        {
-          value: 'skip',
-          label: "Skip — I'll connect later",
-          hint: 'not recommended — Claude helps debug setup issues',
-        },
-      ],
-    }),
-  ) as 'subscription' | 'oauth' | 'api' | 'skip';
-  setupLog.userInput('auth_method', method);
-  phEmit('auth_method_chosen', { method });
-
-  if (method === 'skip') {
-    const confirmed = ensureAnswer(
-      await p.confirm({
-        message:
-          "Skip Claude sign-in? The agent won't be able to run until you connect, and we won't be able to help debug setup errors.",
-        initialValue: false,
-      }),
-    );
-    if (!confirmed) {
-      // Loop back to the auth picker so they can choose a real method.
-      return runAuthStep();
-    }
-    setupLog.step('auth', 'skipped', 0, { REASON: 'user-skipped' });
-    p.log.warn(
-      brandBody(
-        'Claude sign-in skipped. Re-run setup or run `bash nanoclaw.sh` to finish later.',
-      ),
-    );
-    return;
-  }
-
-  if (method === 'subscription') {
-    await runSubscriptionAuth();
-  } else {
-    await runPasteAuth(method);
-  }
-}
-
-async function runSubscriptionAuth(): Promise<void> {
-  p.log.step(brandBody('Opening the Claude sign-in flow…'));
-  console.log(k.dim('   (a browser will open for sign-in; this part is interactive)'));
-  console.log();
-  const start = Date.now();
-  const code = await runInheritScript('bash', ['setup/register-claude-token.sh']);
-  const durationMs = Date.now() - start;
-  console.log();
-  if (code !== 0) {
-    setupLog.step('auth', 'failed', durationMs, {
-      EXIT_CODE: code,
-      METHOD: 'subscription',
-    });
-    await fail(
-      'auth',
-      "Couldn't complete the Claude sign-in.",
-      'Re-run setup and try again, or choose a paste option instead.',
-    );
-  }
-  setupLog.step('auth', 'interactive', durationMs, { METHOD: 'subscription' });
-  p.log.success(brandBody('Claude account connected.'));
-}
-
-async function runPasteAuth(method: 'oauth' | 'api'): Promise<void> {
-  const label = method === 'oauth' ? 'OAuth token' : 'API key';
-  const prefix = method === 'oauth' ? 'sk-ant-oat' : 'sk-ant-api';
-
-  const answer = ensureAnswer(
-    await p.password({
-      message: `Paste your ${label}`,
-      clearOnError: true,
-      validate: (v) => {
-        // Strip any internal whitespace so a line-wrapped paste that did
-        // survive into clack can still validate. The mid-token-newline
-        // case where clack only sees the first line is caught by the
-        // shape check below.
-        const cleaned = (v ?? '').replace(/\s+/g, '');
-        if (!cleaned) return 'Required';
-        if (!cleaned.startsWith(prefix)) {
-          return `Should start with ${prefix}…`;
-        }
-        if (method === 'oauth' && !/^sk-ant-oat[A-Za-z0-9_-]{80,500}AA$/.test(cleaned)) {
-          return cleaned.length < 90
-            ? 'Token looks truncated — line breaks in the paste can cut it off. Widen your terminal so the token fits on one line, then paste again.'
-            : "Token shape doesn't look right (expected sk-ant-oat…AA).";
-        }
-        return undefined;
-      },
-    }),
-  );
-  const token = (answer as string).replace(/\s+/g, '');
-
-  const res = await runQuietChild(
-    'auth',
-    'onecli',
-    [
-      'secrets',
-      'create',
-      '--name',
-      'Anthropic',
-      '--type',
-      'anthropic',
-      '--value',
-      token,
-      '--host-pattern',
-      'api.anthropic.com',
-    ],
-    {
-      running: `Saving your ${label} to your OneCLI vault…`,
-      done: 'Claude account connected.',
-    },
-    {
-      extraFields: { METHOD: method },
-    },
-  );
-  if (!res.ok) {
-    await fail(
-      'auth',
-      `Couldn't save your ${label} to the vault.`,
-      'Make sure OneCLI is running (`onecli version`), then retry.',
-    );
-  }
-}
-
-/**
- * Set up Anthropic auth for a custom endpoint. The token is stored as a
- * OneCLI generic secret with header injection so the proxy rewrites the
- * Authorization header on the wire — the container only ever sees
- * ANTHROPIC_BASE_URL + a placeholder bearer.
- */
-async function runCustomEndpointAuth(
-  baseUrl: string,
-  token: string,
-): Promise<void> {
-  let host: string;
-  try {
-    host = new URL(baseUrl).hostname;
-  } catch {
-    await fail(
-      'auth',
-      `Invalid Anthropic base URL: ${baseUrl}`,
-      'Check --anthropic-base-url and retry.',
-    );
-    return;
-  }
-
-  const res = await runQuietChild(
-    'auth',
-    'onecli',
-    [
-      'secrets',
-      'create',
-      '--name',
-      'Anthropic',
-      '--type',
-      'generic',
-      '--value',
-      token,
-      '--host-pattern',
-      host,
-      '--header-name',
-      'Authorization',
-      '--value-format',
-      'Bearer {value}',
-    ],
-    {
-      running: `Saving your Anthropic auth token to your OneCLI vault…`,
-      done: 'Claude account connected.',
-    },
-    { extraFields: { METHOD: 'custom-endpoint', HOST: host } },
-  );
-  if (!res.ok) {
-    await fail(
-      'auth',
-      `Couldn't save your Anthropic auth token to the vault.`,
-      'Make sure OneCLI is running (`onecli version`), then retry.',
-    );
-  }
-
-  // ANTHROPIC_BASE_URL has to be in .env so the runtime provider config
-  // reads it when building container env. The token is *not* written —
-  // OneCLI holds it.
-  writeEnvLine('ANTHROPIC_BASE_URL', baseUrl);
-
-  // Register the claude provider so the runtime passes ANTHROPIC_BASE_URL
-  // and the placeholder bearer into the container. Only appended when the
-  // user has configured a custom endpoint; standard installs don't load
-  // the file at all.
-  appendProviderImport('./claude.js');
-}
-
-function writeEnvLine(key: string, value: string): void {
-  const envFile = path.join(process.cwd(), '.env');
-  const content = fs.existsSync(envFile) ? fs.readFileSync(envFile, 'utf-8') : '';
-  const re = new RegExp(`^${key}=.*$`, 'm');
-  const next = re.test(content)
-    ? content.replace(re, `${key}=${value}`)
-    : content.trimEnd() + (content ? '\n' : '') + `${key}=${value}\n`;
-  fs.writeFileSync(envFile, next);
-}
-
-function appendProviderImport(modulePath: string): void {
-  const file = path.join(process.cwd(), 'src', 'providers', 'index.ts');
-  const content = fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : '';
-  const line = `import '${modulePath}';`;
-  if (content.includes(line)) return;
-  const sep = content && !content.endsWith('\n') ? '\n' : '';
-  fs.writeFileSync(file, content + sep + line + '\n');
-}
-
 // ─── timezone step ─────────────────────────────────────────────────────
 
 /**
  * Auto-detect TZ, confirm with the user when it comes back as UTC (a
  * common sign we're on a VPS that wasn't localised), and persist through
  * the usual `--step timezone -- --tz <zone>` path. Free-text answers get
- * a headless `claude -p` pass to resolve them to a real IANA zone.
+ * a headless `opencode run` pass to resolve them to a real IANA zone.
  */
 async function runTimezoneStep(): Promise<void> {
   const res = await runQuietStep('timezone', {
@@ -1330,7 +1084,7 @@ async function askOtherChannelName(): Promise<void | typeof BACK_TO_CHANNEL_SELE
   p.log.info(
     brandBody(
       wrapForGutter(
-        `No bash installer for ${k.bold(name)} — open Claude Code after setup and run ${k.bold(`/add-${name}`)} to install it.`,
+        `No bash installer for ${k.bold(name)} — open opencode after setup and run ${k.bold(`/add-${name}`)} to install it.`,
         4,
       ),
     ),
@@ -1345,19 +1099,6 @@ function ensureLocalBinOnPath(): void {
   const segments = current.split(path.delimiter).filter(Boolean);
   if (segments.includes(localBin)) return;
   process.env.PATH = current ? `${localBin}${path.delimiter}${current}` : localBin;
-}
-
-function anthropicSecretExists(): boolean {
-  try {
-    const res = spawnSync('onecli', ['secrets', 'list'], {
-      encoding: 'utf-8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    if (res.status !== 0) return false;
-    return /anthropic/i.test(res.stdout ?? '');
-  } catch {
-    return false;
-  }
 }
 
 /**
