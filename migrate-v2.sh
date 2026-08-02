@@ -5,7 +5,7 @@
 # Run from the v2 directory:
 #   bash migrate-v2.sh
 #
-# If you're in Claude Code, exit first or open a separate terminal.
+# If you're in opencode, exit first or open a separate terminal.
 #
 # Finds v1 automatically (sibling directory, or $NANOCLAW_V1_PATH).
 # Installs prerequisites (Node, pnpm, deps) via the existing setup.sh
@@ -21,11 +21,11 @@ cd "$PROJECT_ROOT"
 
 # This script has interactive prompts (channel selection, service switchover)
 # and streams progress output — it must run in a real terminal, not inside
-# a tool subprocess (e.g. Claude Code's Bash tool, which collapses output).
+# a tool subprocess (e.g. opencode's Bash tool, which collapses output).
 if ! [ -t 0 ] || ! [ -t 1 ]; then
   echo "This script requires an interactive terminal."
   echo ""
-  echo "If you're in Claude Code, exit first or open a separate terminal,"
+  echo "If you're in opencode, exit first or open a separate terminal,"
   echo "then run:"
   echo "  bash migrate-v2.sh"
   echo ""
@@ -723,7 +723,7 @@ fi
 if ! grep -qE '^(ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN)=' .env 2>/dev/null; then
 echo "    $(dim '·')  Add Anthropic credential to .env or OneCLI vault"
 fi
-echo "    $(dim '·')  Run $(bold '/migrate-from-v1') in Claude to finish:"
+echo "    $(dim '·')  Run $(bold '/migrate-from-v1') in opencode to finish:"
 echo "       $(dim '- Seed your owner account')"
 echo "       $(dim '- Set access policies')"
 echo "       $(dim '- Port any custom v1 code')"
@@ -733,10 +733,10 @@ echo "  $(dim "Full log: $MIGRATE_LOG")"
 echo "  $(dim "Step logs: $STEPS_DIR/")"
 echo
 
-# ─── hand off to Claude ─────────────────────────────────────────────────
+# ─── hand off to opencode ───────────────────────────────────────────────
 
-if command -v claude >/dev/null 2>&1; then
+if command -v opencode >/dev/null 2>&1; then
   write_handoff
   trap - EXIT
-  exec claude "/migrate-from-v1"
+  exec opencode "/migrate-from-v1"
 fi
