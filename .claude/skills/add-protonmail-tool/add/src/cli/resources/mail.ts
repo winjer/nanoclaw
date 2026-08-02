@@ -62,9 +62,7 @@ function formatSummaries(data: unknown): string {
 }
 
 function formatHeaderPairs(data: unknown): string {
-  return (data as Array<[string, string]>)
-    .map(([name, value]) => `${name}: ${stripControlChars(value)}`)
-    .join('\n');
+  return (data as Array<[string, string]>).map(([name, value]) => `${name}: ${stripControlChars(value)}`).join('\n');
 }
 
 registerResource({
