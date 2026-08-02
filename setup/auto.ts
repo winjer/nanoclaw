@@ -39,7 +39,7 @@ import { applyProviderSkill } from './providers/install.js';
 // Provider payloads self-register their picker entry + auth on import.
 import './providers/index.js';
 import { brightSelect } from './lib/bright-select.js';
-import { offerClaudeOnFailure } from './lib/claude-handoff.js';
+import { offerCodingAgentOnFailure } from './lib/opencode-handoff.js';
 import { setPickedProvider } from './lib/picked-provider.js';
 import { upsertEnvVar } from './set-env.js';
 import {
@@ -55,7 +55,7 @@ import { detectExistingInstall } from './uninstall/scan.js';
 import { detectRegisteredGroups, detectExistingDisplayName } from './environment.js';
 import { pollHealth } from './onecli.js';
 import { getLaunchdLabel, getSystemdUnit } from '../src/install-slug.js';
-import { claudeCliAvailable, resolveTimezoneViaClaude } from './lib/tz-from-claude.js';
+import { opencodeCliAvailable, resolveTimezoneViaOpencode } from './lib/tz-from-opencode.js';
 import * as setupLog from './logs.js';
 import { ensureAnswer, fail, runQuietChild, runQuietStep, spawnQuiet } from './lib/runner.js';
 import { emit as phEmit } from './lib/diagnostics.js';
@@ -525,7 +525,7 @@ async function main(): Promise<void> {
       } else {
         phEmit('first_chat_failed', { reason: ping });
         renderPingFailureNote(ping);
-        await offerClaudeOnFailure({
+        await offerCodingAgentOnFailure({
           stepName: 'cli-agent',
           msg:
             ping === 'socket_error'
@@ -648,7 +648,7 @@ async function main(): Promise<void> {
         service_running: res.terminal?.fields.SERVICE === 'running',
         has_credentials: res.terminal?.fields.CREDENTIALS === 'configured',
       });
-      await offerClaudeOnFailure({
+      await offerCodingAgentOnFailure({
         stepName: 'verify',
         msg: summary || 'Verification completed with unresolved issues.',
         hint: `Terminal block: ${JSON.stringify(res.terminal?.fields ?? {})}`,
@@ -663,7 +663,7 @@ async function main(): Promise<void> {
   const rows: [string, string][] = [
     ['Chat in the terminal:', 'pnpm run chat hi'],
     ["See what's happening:", 'tail -f logs/nanoclaw.log'],
-    ['Open Claude Code:', 'claude'],
+    ['Open opencode:', 'opencode'],
   ];
   const labelWidth = Math.max(...rows.map(([l]) => l.length));
   const nextSteps = rows.map(([l, c]) => `${k.cyan(l.padEnd(labelWidth))}  ${c}`).join('\n');
@@ -1205,8 +1205,8 @@ async function runTimezoneStep(): Promise<void> {
 
   let tz: string | null = isValidTimezone(raw) ? raw : null;
   if (!tz) {
-    if (claudeCliAvailable()) {
-      tz = await resolveTimezoneViaClaude(raw);
+    if (opencodeCliAvailable()) {
+      tz = await resolveTimezoneViaOpencode(raw);
     } else {
       p.log.warn(
         brandBody(

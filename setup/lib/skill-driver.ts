@@ -33,7 +33,7 @@ import { extractOfferUrl, gatePolicy } from '../../scripts/skill-policy.js';
 import * as setupLog from '../logs.js';
 import { isHeadless } from '../platform.js';
 import { openUrl } from './browser.js';
-import { isHelpEscape, offerClaudeHandoff, validateWithHelpEscape } from './claude-handoff.js';
+import { isHelpEscape, offerOpencodeHandoff, validateWithHelpEscape } from './opencode-handoff.js';
 import { startSpinner } from './runner.js';
 
 /**
@@ -119,7 +119,7 @@ export function clackResolveInput(ctx: PrompterContext = {}): (name: string, met
       // Operator asked for help: hand off to interactive Claude with this
       // prompt's context, then re-ask the same prompt. Recursion is operator-
       // bounded — they decide when to stop typing `?`.
-      await offerClaudeHandoff({
+      await offerOpencodeHandoff({
         channel: ctx.channel ?? 'setup',
         step: ctx.step ?? name,
         stepDescription: meta.question,

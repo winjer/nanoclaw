@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { runSkill, hostExec, hostExecStream, labelOrdinals, literalChoices, promptValidator, clackResolveInput, type RunSkillOptions } from './skill-driver.js';
 import { fullyApplied, type ApplyEvent } from '../../scripts/skill-apply.js';
 
-// Shared test state for the clack + claude-handoff mocks (hoisted so the vi.mock
+// Shared test state for the clack + opencode-handoff mocks (hoisted so the vi.mock
 // factories — which run before imports — can close over it). `answers` is the
 // queue each mocked text/password prompt pops from; `handoffSpy` stands in for
-// the interactive Claude handoff; `lastValidate` captures the validate callback
+// the interactive opencode handoff; `lastValidate` captures the validate callback
 // the resolveInput impl handed clack so we can prove the `?` help-escape is wired.
 const ce = vi.hoisted(() => ({
   handoffSpy: vi.fn(async (_ctx: { channel: string; step: string; stepDescription: string }) => true),
@@ -19,10 +19,10 @@ const ce = vi.hoisted(() => ({
 }));
 
 // Keep isHelpEscape + validateWithHelpEscape real (clackResolveInput uses them);
-// only the interactive handoff is replaced with a spy so the test never spawns Claude.
-vi.mock('./claude-handoff.js', async (importActual) => {
-  const actual = await importActual<typeof import('./claude-handoff.js')>();
-  return { ...actual, offerClaudeHandoff: ce.handoffSpy };
+// only the interactive handoff is replaced with a spy so the test never spawns opencode.
+vi.mock('./opencode-handoff.js', async (importActual) => {
+  const actual = await importActual<typeof import('./opencode-handoff.js')>();
+  return { ...actual, offerOpencodeHandoff: ce.handoffSpy };
 });
 
 // Drive clackResolveInput's prompts from the `answers` queue and record the

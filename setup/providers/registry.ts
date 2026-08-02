@@ -10,7 +10,7 @@
  * `setup/providers/index.ts` barrel — the same shape as the host and container
  * provider registries, guarded the same way (a barrel-driven registration test).
  */
-import type { AssistContext } from '../lib/claude-assist.js'; // type-only — registry stays runtime-dependency-free
+import type { AssistContext } from '../lib/opencode-assist.js'; // type-only — registry stays runtime-dependency-free
 
 /**
  * Outcome of a provider-owned failure-assist hook:
