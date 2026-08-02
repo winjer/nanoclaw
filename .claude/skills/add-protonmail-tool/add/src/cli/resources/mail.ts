@@ -228,7 +228,10 @@ registerResource({
           required: true,
         },
       ],
-      examples: ['ncl mail create-folder --path Folders/Receipts', 'ncl mail create-folder --path "Folders/Archive/2026"'],
+      examples: [
+        'ncl mail create-folder --path Folders/Receipts',
+        'ncl mail create-folder --path "Folders/Archive/2026"',
+      ],
       handler: async (args) => createFolder(requireStr(args.path, '--path')),
       formatHuman: (data) => {
         const r = data as { path: string; created: boolean };
