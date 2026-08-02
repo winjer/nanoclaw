@@ -23,7 +23,7 @@ describe('mail instructions fragment', () => {
 
   it('documents every registered verb', async () => {
     const text = fs.readFileSync(FRAGMENT, 'utf-8');
-    for (const verb of ['folders', 'search', 'headers', 'read', 'move', 'flag', 'send', 'status']) {
+    for (const verb of ['folders', 'search', 'headers', 'read', 'move', 'flag', 'send', 'status', 'create-folder']) {
       expect(text, `verb ${verb} undocumented`).toContain(`ncl mail ${verb}`);
     }
   });

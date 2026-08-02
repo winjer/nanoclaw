@@ -217,16 +217,18 @@ registerResource({
       description:
         'Create a mail folder.\n\n' +
         'Idempotent — if the folder already exists, this succeeds and reports created:false rather than erroring. ' +
-        'The path may contain a slash to create a nested folder (e.g. "Archive/Receipts") in one call.',
+        'The path may contain a slash to create a nested folder in one call. Proton Bridge rejects a bare ' +
+        'top-level name — nest under an existing top-level folder (e.g. "Folders/Receipts"); run `ncl mail folders` ' +
+        'to see the real prefix in use.',
       args: [
         {
           name: 'path',
           type: 'string',
-          description: 'Folder path to create, e.g. "Receipts" or "Archive/Receipts".',
+          description: 'Folder path to create, e.g. "Folders/Receipts". A bare top-level name is rejected.',
           required: true,
         },
       ],
-      examples: ['ncl mail create-folder --path Receipts', 'ncl mail create-folder --path Archive/Receipts'],
+      examples: ['ncl mail create-folder --path Folders/Receipts', 'ncl mail create-folder --path "Folders/Archive/2026"'],
       handler: async (args) => createFolder(requireStr(args.path, '--path')),
       formatHuman: (data) => {
         const r = data as { path: string; created: boolean };
