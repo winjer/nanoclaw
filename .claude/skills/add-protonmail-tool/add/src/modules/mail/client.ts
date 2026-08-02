@@ -41,6 +41,15 @@ async function withClient<T>(fn: (client: ImapFlow) => Promise<T>): Promise<T> {
     auth: { user: cfg.user, pass: cfg.password },
     tls: tlsOptions(cfg),
     logger: false,
+    // imapflow's defaults (90s / 16s / 5min) leave nothing bounding a slow op
+    // on a local Bridge connection — the container's ncl poll gives up at 30s
+    // with no host-side signal that anything went wrong. Keep all three
+    // comfortably under that so a stuck search/read fails fast with a real,
+    // catchable error instead of running on unobserved after the caller's
+    // timed out.
+    connectionTimeout: 20_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
   await client.connect();
   try {
@@ -77,7 +86,10 @@ export async function searchMail(o: {
   limit?: number;
 }): Promise<MailSummary[]> {
   const folder = o.folder ?? 'INBOX';
-  const limit = o.limit ?? 20;
+  // Nullish coalescing lets `0` (and any negative value) through unbounded —
+  // `uids.slice(-0)` is `slice(0)`, the entire folder. Treat anything that
+  // isn't a meaningful positive count as "not specified".
+  const limit = o.limit && o.limit > 0 ? o.limit : 20;
 
   return withClient(async (client) => {
     const lock = await client.getMailboxLock(folder);
@@ -168,7 +180,21 @@ export async function readMessage(
   });
 }
 
-export async function moveMessage(handle: string, to: string): Promise<{ handle: string; folder: string }> {
+export async function moveMessage(
+  handle: string,
+  to: string,
+  confirmDestructive: boolean = false,
+): Promise<{ handle: string; folder: string }> {
+  // Proton auto-purges both Trash and Spam after ~30 days, so a move there is
+  // a delayed delete, not safe filing. This account's real folder names are
+  // literally "Trash" and "Spam" — gate on those, case-insensitively, unless
+  // the caller explicitly opts in.
+  if (!confirmDestructive && /^(trash|spam)$/i.test(to)) {
+    throw new Error(
+      `Moving to "${to}" is a delayed delete (Proton purges Trash/Spam after ~30 days) — pass --confirm to do this`,
+    );
+  }
+
   const { folder, uid } = parseHandle(handle);
   return withClient(async (client) => {
     const lock = await client.getMailboxLock(folder);
@@ -200,6 +226,11 @@ export async function createFolder(path: string): Promise<{ path: string; create
       // idempotent against the real server, not just spec-compliant ones.
       const { responseText, responseStatus } = e as { responseText?: unknown; responseStatus?: unknown };
       if (responseStatus === 'NO' && typeof responseText === 'string' && /already exists/i.test(responseText)) {
+        // Unlike the success branch above (`res.path`, server-echoed), there
+        // is no server response to read a canonical path from here — CREATE
+        // failed, so this necessarily returns the caller's raw input instead.
+        // Getting a server-confirmed path would need another round-trip
+        // (e.g. a LIST), not worth it for what's already an idempotent no-op.
         return { path, created: false };
       }
       throw e;

@@ -46,6 +46,38 @@ describe('mail resource registration', () => {
     const names = listCommands().map((c) => c.name);
     expect(names).not.toContain('mail-delete');
     expect(names).not.toContain('mail-expunge');
+    expect(names).not.toContain('mail-delete-folder');
+  });
+
+  it('accepts --confirm on mail-move for the Trash/Spam delayed-delete guard', () => {
+    const move = listCommands().find((c) => c.name === 'mail-move');
+    expect(() => move!.parseArgs({ id: 'INBOX:1', to: 'Trash', confirm: true })).not.toThrow();
+    expect(() => move!.parseArgs({ id: 'INBOX:1', to: 'Receipts' })).not.toThrow();
+  });
+
+  it('strips control characters from untrusted subject/sender before rendering', () => {
+    const search = listCommands().find((c) => c.name === 'mail-search');
+    const out = search!.formatHuman!([
+      {
+        handle: 'INBOX:1',
+        from: 'Attacker <evil@example.com>\x1b[31mFAKE\x1b[0m',
+        subject: 'Hello\x07\x1bWorld',
+        date: '2026-07-30T10:00:00.000Z',
+        flags: [],
+      },
+    ]);
+    // eslint-disable-next-line no-control-regex
+    expect(out).not.toMatch(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/);
+    expect(out).toContain('Attacker <evil@example.com>[31mFAKE[0m');
+    expect(out).toContain('HelloWorld');
+  });
+
+  it('strips control characters from untrusted header values before rendering', () => {
+    const headers = listCommands().find((c) => c.name === 'mail-headers');
+    const out = headers!.formatHuman!([['Subject', 'Hi\x1b[31mFAKE\x1b[0m']]);
+    // eslint-disable-next-line no-control-regex
+    expect(out).not.toMatch(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/);
+    expect(out).toBe('Subject: Hi[31mFAKE[0m');
   });
 
   it('declares mail-send without any recipient argument', () => {

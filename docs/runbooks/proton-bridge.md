@@ -59,7 +59,13 @@ have to rediscover them:
    the host can decrypt the vault. This was accepted because Bridge only
    holds its own session/vault data — the Bridge-generated IMAP/SMTP
    password and mailbox session — not the Proton account password itself,
-   which is used once at login and not stored.
+   which is used once at login and not stored. To be clear about what that
+   actually protects: the mailbox session grants full mailbox access
+   regardless of which specific credential unlocks it, so an attacker with
+   read access to `~/proton-bridge/data` gets full mailbox access, not some
+   limited or scoped-down credential — the mitigation here is entirely the
+   file permissions on that directory, not the fact that it's a Bridge
+   credential rather than the account password.
 
    Setup (already done on `rune`; only needed again if `~/proton-bridge/data`
    is ever wiped):

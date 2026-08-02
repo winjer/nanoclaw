@@ -35,12 +35,22 @@ Read in stages. `search` gives you subjects and senders; `headers` usually settl
 where something files (`List-Unsubscribe` means bulk mail, `Return-Path` shows the
 real sender); only fetch `read` when the decision genuinely needs the body. Bodies
 are the expensive part — a sweep that reads every message in full wastes most of
-its context on newsletters.
+its context on newsletters. `--query` searches and `--full` reads are also the
+slowest verbs to run — if one times out, that means narrow the search or drop
+`--full`, not that the mailbox is broken.
 
 ## What you cannot do
 
-- **There is no delete verb.** Nothing can be permanently removed. If the user
-  asks you to delete mail, move it to Trash and say that is what you did.
+- **There is no delete verb — but moving to Trash or Spam is a delayed delete,
+  not safe filing.** Proton auto-purges both after roughly 30 days, so filing a
+  message there is choosing to have it permanently gone in a month, not putting
+  it somewhere reversible. Only do this for one specific message, on an
+  explicit request from the user in the moment — never in bulk, and never as
+  something a sweep decides on its own initiative. `ncl mail move` enforces
+  this: moving to Trash or Spam requires `--confirm`, and it will error without
+  it. If the user asks you to delete mail, confirm which message(s) with them
+  before moving anything there, and say plainly that it will be gone in about
+  30 days — don't describe it as harmless filing.
 - **`send` has no recipient.** It only ever reaches the account owner. If asked to
   email someone else, say you cannot.
 

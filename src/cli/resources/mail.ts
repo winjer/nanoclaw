@@ -41,19 +41,28 @@ function formatFolders(data: unknown): string {
   return rows.map((r) => `${r.path.padEnd(width)}  ${r.messages} messages, ${r.unseen} unseen`).join('\n');
 }
 
+// Subjects, senders and header values come from message content anyone can
+// email in — attacker-controlled text that lands directly on the operator's
+// terminal via `ncl mail search`/`headers`. Strip C0 control chars and DEL so
+// a crafted header can't smuggle ANSI escapes into the terminal; normal
+// printable text (and intentional newlines/tabs) passes through unchanged.
+function stripControlChars(s: string): string {
+  return s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+}
+
 function formatSummaries(data: unknown): string {
   const rows = data as MailSummary[];
   if (rows.length === 0) return 'No matching messages.';
   return rows
     .map((m) => {
       const unread = m.flags.includes('\\Seen') ? ' ' : '*';
-      return `${unread} ${m.handle}\n    ${m.date.slice(0, 16).replace('T', ' ')}  ${m.from}\n    ${m.subject}`;
+      return `${unread} ${m.handle}\n    ${m.date.slice(0, 16).replace('T', ' ')}  ${stripControlChars(m.from)}\n    ${stripControlChars(m.subject)}`;
     })
     .join('\n');
 }
 
 function formatHeaderPairs(data: unknown): string {
-  return (data as Array<[string, string]>).map(([name, value]) => `${name}: ${value}`).join('\n');
+  return (data as Array<[string, string]>).map(([name, value]) => `${name}: ${stripControlChars(value)}`).join('\n');
 }
 
 registerResource({
@@ -151,7 +160,8 @@ registerResource({
       access: 'open',
       description:
         'Move a message to another folder.\n\n' +
-        'The move changes its UID, so the old handle stops working — use the handle in the response for anything further.',
+        'The move changes its UID, so the old handle stops working — use the handle in the response for anything further. ' +
+        'Moving to Trash or Spam is a delayed delete — Proton purges both after ~30 days — so it requires --confirm.',
       args: [
         { name: 'id', type: 'string', description: 'Message handle, "<folder>:<uid>".', required: true },
         {
@@ -160,9 +170,16 @@ registerResource({
           description: 'Destination folder, exactly as `ncl mail folders` prints it.',
           required: true,
         },
+        {
+          name: 'confirm',
+          type: 'boolean',
+          description:
+            'Required to move to Trash or Spam (case-insensitive). Both auto-purge after ~30 days, so this is a delayed delete, not safe filing.',
+        },
       ],
-      examples: ['ncl mail move INBOX:42 --to Receipts'],
-      handler: async (args) => moveMessage(requireStr(args.id, '--id'), requireStr(args.to, '--to')),
+      examples: ['ncl mail move INBOX:42 --to Receipts', 'ncl mail move INBOX:42 --to Trash --confirm'],
+      handler: async (args) =>
+        moveMessage(requireStr(args.id, '--id'), requireStr(args.to, '--to'), args.confirm === true),
     },
 
     flag: {

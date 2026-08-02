@@ -105,6 +105,30 @@ describe('searchMail', () => {
     expect(imap.fetch).toHaveBeenCalledWith([4, 5], expect.anything(), { uid: true });
   });
 
+  it('treats limit 0 as unspecified and defaults to 20, not the whole folder', async () => {
+    const uids = Array.from({ length: 25 }, (_, i) => i + 1); // 1..25
+    imap.search.mockResolvedValue(uids);
+    imap.fetch.mockReturnValue(messages([]));
+
+    const { searchMail } = await import('./client.js');
+    await searchMail({ limit: 0 });
+
+    // `uids.slice(-0)` is `slice(0)` (the whole array) if limit 0 isn't
+    // special-cased — assert it fetched the default-20 tail instead.
+    expect(imap.fetch).toHaveBeenCalledWith(uids.slice(-20), expect.anything(), { uid: true });
+  });
+
+  it('treats a negative limit as unspecified and defaults to 20', async () => {
+    const uids = Array.from({ length: 25 }, (_, i) => i + 1);
+    imap.search.mockResolvedValue(uids);
+    imap.fetch.mockReturnValue(messages([]));
+
+    const { searchMail } = await import('./client.js');
+    await searchMail({ limit: -5 });
+
+    expect(imap.fetch).toHaveBeenCalledWith(uids.slice(-20), expect.anything(), { uid: true });
+  });
+
   it('builds handles scoped to the searched folder', async () => {
     imap.search.mockResolvedValue([7]);
     imap.fetch.mockReturnValue(
@@ -166,6 +190,26 @@ describe('fetchHeaders', () => {
   });
 });
 
+describe('readMessage', () => {
+  it('never mutates flags — read paths use BODY.PEEK semantics only', async () => {
+    const raw =
+      'From: Shop <shop@example.com>\r\n' +
+      'Subject: Your receipt\r\n' +
+      'Date: Thu, 30 Jul 2026 10:00:00 +0000\r\n' +
+      'Content-Type: text/plain\r\n' +
+      '\r\n' +
+      'Hello world\r\n';
+    imap.fetchOne.mockResolvedValue({ source: Buffer.from(raw) });
+
+    const { readMessage } = await import('./client.js');
+    const result = await readMessage('INBOX:7');
+
+    expect(result.subject).toBe('Your receipt');
+    expect(imap.messageFlagsAdd).not.toHaveBeenCalled();
+    expect(imap.messageFlagsRemove).not.toHaveBeenCalled();
+  });
+});
+
 describe('moveMessage', () => {
   it('returns the rewritten handle from the uid map', async () => {
     imap.messageMove.mockResolvedValue({ uidMap: new Map([[7, 21]]) });
@@ -179,6 +223,41 @@ describe('moveMessage', () => {
 
     const { moveMessage } = await import('./client.js');
     expect((await moveMessage('INBOX:7', 'Receipts')).handle).toBe('Receipts:unknown');
+  });
+
+  it('does not require confirmation for a move to any ordinary folder', async () => {
+    imap.messageMove.mockResolvedValue({ uidMap: new Map([[7, 21]]) });
+
+    const { moveMessage } = await import('./client.js');
+    await expect(moveMessage('INBOX:7', 'Archive')).resolves.toEqual({ handle: 'Archive:21', folder: 'Archive' });
+    expect(imap.messageMove).toHaveBeenCalled();
+  });
+
+  it('rejects a move to Trash without confirmDestructive', async () => {
+    const { moveMessage } = await import('./client.js');
+    await expect(moveMessage('INBOX:7', 'Trash')).rejects.toThrow(/delayed delete/i);
+    expect(imap.messageMove).not.toHaveBeenCalled();
+  });
+
+  it('rejects a move to Spam without confirmDestructive', async () => {
+    const { moveMessage } = await import('./client.js');
+    await expect(moveMessage('INBOX:7', 'Spam')).rejects.toThrow(/delayed delete/i);
+    expect(imap.messageMove).not.toHaveBeenCalled();
+  });
+
+  it('gates on Trash/Spam case-insensitively', async () => {
+    const { moveMessage } = await import('./client.js');
+    await expect(moveMessage('INBOX:7', 'trash')).rejects.toThrow(/delayed delete/i);
+    await expect(moveMessage('INBOX:7', 'SPAM')).rejects.toThrow(/delayed delete/i);
+    expect(imap.messageMove).not.toHaveBeenCalled();
+  });
+
+  it('allows a move to Trash or Spam when confirmDestructive is true', async () => {
+    imap.messageMove.mockResolvedValue({ uidMap: new Map([[7, 21]]) });
+
+    const { moveMessage } = await import('./client.js');
+    expect(await moveMessage('INBOX:7', 'Trash', true)).toEqual({ handle: 'Trash:21', folder: 'Trash' });
+    expect(await moveMessage('INBOX:7', 'Spam', true)).toEqual({ handle: 'Spam:21', folder: 'Spam' });
   });
 });
 

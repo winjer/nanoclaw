@@ -1,6 +1,6 @@
 ---
 name: add-protonmail-tool
-description: Add ProtonMail access as `ncl mail` verbs (search, read, headers, move, flag, send-to-self) via Proton Mail Bridge. Host-executed — the Bridge credential never enters an agent container.
+description: Add ProtonMail access as nine `ncl mail` verbs (folders, search, headers, read, move, flag, send-to-self, status, create-folder) via Proton Mail Bridge. Host-executed — the Bridge credential never enters an agent container.
 ---
 
 # Add ProtonMail Tool
