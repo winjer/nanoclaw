@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1.7
 # NanoClaw Agent Container
-# Runs Claude Agent SDK in isolated Linux VM with browser automation.
+# Runs the agent (opencode by default) in an isolated Linux VM with browser automation.
 #
 # Runtime split:
 #   - agent-runner (our TypeScript code): Bun, mounted RO at /app/src by host
-#   - globally-installed Node CLIs (claude-code, agent-browser, vercel): pnpm + Node
+#   - globally-installed Node CLIs (opencode-ai, agent-browser, vercel): pnpm + Node
 #
 # Source is never baked in — /app/src is provided by a shared read-only
 # bind mount at runtime (see src/container-runner.ts). Source-only changes
@@ -18,9 +18,9 @@ ARG INSTALL_CJK_FONTS=false
 
 # Pin versions for reproducibility. Bump deliberately — unpinned installs mean
 # every rebuild silently picks up the latest and can break in lockstep across
-# all users. The global Node CLIs (claude-code, agent-browser, vercel) are
-# pinned in cli-tools.json so a skill can add one with a json-merge; Bun (the
-# runtime) is pinned here because it installs from a different source.
+# all users. The global Node CLIs (agent-browser, vercel) are pinned in
+# cli-tools.json so a skill can add one with a json-merge; opencode-ai and
+# Bun are pinned here as ARGs (they install from separate sources).
 ARG BUN_VERSION=1.3.12
 ARG OPENCODE_VERSION=1.4.17
 
@@ -81,21 +81,18 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile
 
 # ---- pnpm + global Node CLIs -------------------------------------------------
-# Most stable first, most frequently bumped last. Bumping claude-code
-# (the most common change) only invalidates one layer.
+# Most stable first, most frequently bumped last — bumping a frequently-changed
+# CLI only invalidates one layer.
 #
 # only-built-dependencies gates pnpm's supply-chain policy:
-#   - agent-browser has a postinstall build step.
-#   - @anthropic-ai/claude-code's postinstall downloads the native Claude
-#     binary (linux-arm64 variant on our image). Without the allowlist
-#     the SDK fails at spawn time with "native binary not found".
+#   - agent-browser has a postinstall build step that needs the allowlist.
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 # Pin pnpm to match the host (package.json packageManager). pnpm 11 stopped
 # honoring `only-built-dependencies[]=` in .npmrc for global installs, which
-# silently skips claude-code's native-binary postinstall and agent-browser's
-# bin chmod — the agent then crashes at runtime with "native binary not
-# installed". Keep this in lockstep with package.json's `packageManager`.
+# silently skips agent-browser's bin chmod — the agent then crashes at runtime
+# with "native binary not installed". Keep this in lockstep with
+# package.json's `packageManager`.
 ARG PNPM_VERSION=10.33.0
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 

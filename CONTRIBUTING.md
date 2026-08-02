@@ -28,7 +28,7 @@ Breaking changes are allowed; **silent** ones are not. NanoClaw does not migrate
 
 ## Skills
 
-NanoClaw uses [Claude Code skills](https://code.claude.com/docs/en/skills) — markdown files with optional supporting files that teach Claude how to do something. There are four types of skills in NanoClaw, each serving a different purpose.
+NanoClaw uses [Claude Code skills](https://code.claude.com/docs/en/skills) — markdown files with optional supporting files that teach the agent how to do something. There are four types of skills in NanoClaw, each serving a different purpose.
 
 ### Why skills?
 
@@ -48,9 +48,9 @@ Add a messaging channel or an agent provider. The SKILL.md contains the install 
 
 **How they work:**
 1. User runs `/add-telegram`
-2. Claude follows the SKILL.md: `git fetch origin channels`, then copies each file in with `git show origin/channels:<path> > <path>`. Install is an additive fetch, never a `git merge`.
+2. opencode follows the SKILL.md: `git fetch origin channels`, then copies each file in with `git show origin/channels:<path> > <path>`. Install is an additive fetch, never a `git merge`.
 3. The adapter's registration test is fetched the same way and run as verification
-4. Claude walks through interactive setup (tokens, bot creation, etc.)
+4. opencode walks through interactive setup (tokens, bot creation, etc.)
 
 **Contributing a channel or provider skill:**
 1. Fork `nanocoai/nanoclaw` and branch from `main`
@@ -62,7 +62,7 @@ See `/add-slack` for a good example. See [docs/skills-model.md](docs/skills-mode
 
 #### 2. Utility skills (with code files)
 
-Standalone tools that ship code files alongside the SKILL.md. The SKILL.md tells Claude how to install the tool; the code lives in the skill directory itself (e.g. in a `scripts/` subfolder).
+Standalone tools that ship code files alongside the SKILL.md. The SKILL.md tells opencode how to install the tool; the code lives in the skill directory itself (e.g. in a `scripts/` subfolder).
 
 **Location:** `.claude/skills/<name>/` with supporting files
 
@@ -123,7 +123,7 @@ Instructions here...
 **Rules:**
 - Keep SKILL.md **under 500 lines** — move detail to separate reference files
 - `name`: lowercase, alphanumeric + hyphens, max 64 chars
-- `description`: required — Claude uses this to decide when to invoke the skill
+- `description`: required — opencode uses this to decide when to invoke the skill
 - Put code in separate files, not inline in the markdown
 - See the [skills standard](https://code.claude.com/docs/en/skills) for all available frontmatter fields
 

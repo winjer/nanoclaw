@@ -2,6 +2,8 @@
 
 NanoClaw agents can be routed to a local [Ollama](https://ollama.com) instance instead of the Anthropic API. This cuts API costs to zero and keeps all inference on your hardware.
 
+> **Provider scope.** This doc describes routing an agent configured for the `claude` provider (the Anthropic SDK) at Ollama's Anthropic-compatible endpoint — the path the `/add-ollama-provider` skill configures. For default installs where the in-container agent runs opencode (z.ai / Zen / Go), the agent's model comes from `OPENCODE_MODEL` in `.env` and the routing differs; consult `/add-ollama-provider` for the opencode-specific steps. The `claude` provider either ships optional-by-skill or remains as a fallback path on installs that need it.
+
 ## How It Works
 
 Ollama exposes an Anthropic-compatible `/v1/messages` endpoint. The Claude Code CLI (which runs inside agent containers) uses the Anthropic SDK, which reads `ANTHROPIC_BASE_URL` to find the API host. Pointing that variable at Ollama is all that's needed — no new provider code, no changes to the agent runtime.

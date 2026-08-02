@@ -88,7 +88,7 @@ sqlite3 data/v2.db "SELECT * FROM sessions"
 sqlite3 data/v2.db "SELECT * FROM users"
 sqlite3 data/v2.db "SELECT * FROM user_roles"
 
-# Session continuation (which Claude Code session will be resumed)
+# Session continuation (which opencode session will be resumed)
 AG_ID=$(sqlite3 data/v2.db "SELECT id FROM agent_groups LIMIT 1")
 SESS_ID=$(sqlite3 data/v2.db "SELECT id FROM sessions LIMIT 1")
 sqlite3 data/v2-sessions/$AG_ID/$SESS_ID/outbound.db "SELECT * FROM session_state"
@@ -135,5 +135,5 @@ cat logs/migrate-steps/1d-sessions.log
 - `unknown_sender_policy` is set to `public` during migration so the bot responds immediately. The `/migrate-from-v1` skill tightens it after seeding the owner.
 - `requires_trigger=0` in v1 takes priority over a non-empty `trigger_pattern` — it means "respond to everything."
 - v1 `container_config.additionalMounts` is written directly to v2 `container.json` (same shape).
-- v1 Claude Code sessions are copied from `-workspace-group/` to `-workspace-agent/` and the session ID is written to `outbound.db` as `continuation:claude` so the agent-runner resumes the same conversation.
-- `exec claude "/migrate-from-v1"` at the end replaces the bash process — `write_handoff` is called explicitly before `exec` since EXIT traps don't fire on `exec`.
+- v1 agent sessions are copied from `-workspace-group/` to `-workspace-agent/` and the session ID is written to `outbound.db` as `continuation:opencode` so the agent-runner resumes the same conversation.
+- `exec opencode "/migrate-from-v1"` at the end replaces the bash process — `write_handoff` is called explicitly before `exec` since EXIT traps don't fire on `exec`.

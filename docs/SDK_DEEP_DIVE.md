@@ -22,12 +22,12 @@ allow/deny tool policy, and `resume` for session continuation.
 ```
 Agent Runner (claude.ts)
   └── query({ prompt, options }) → SDK (sdk.mjs)
-        └── spawns the Claude Code CLI as a child process
+        └── spawns the opencode-ai CLI as a child process
               └── Claude API calls, tool execution
               └── Task/Agent tool → spawns subagents
 ```
 
-The SDK resolves a native Claude Code binary (overridable via
+The SDK resolves a native opencode-ai CLI binary (overridable via
 `options.pathToClaudeCodeExecutable`, which nanoclaw sets to `/pnpm/claude`) and
 spawns it as a child process. Communication is JSON-lines over the child's
 stdin/stdout. The `Transport` / `SpawnOptions` / `SpawnedProcess` interfaces and
@@ -636,7 +636,7 @@ in-process SDK servers, so subagents inherit them.
 - `bridge.d.ts` / `browser-sdk.d.ts` / `extractFromBunfs.d.ts` — bridge, browser,
   and compiled-binary-extraction entry points
 - `package.json` — `main: sdk.mjs`, `types: sdk.d.ts`
-- The native Claude Code CLI binary ships as a separate per-platform package and
+- The native opencode-ai CLI binary ships as a separate per-platform package and
   is spawned as the child process.
 
 ## What changed since the 0.2.x analysis
