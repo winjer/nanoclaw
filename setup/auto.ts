@@ -863,11 +863,11 @@ async function askAgentProviderChoice(): Promise<string> {
   }
   // The pick is persisted as the instance default (DEFAULT_AGENT_PROVIDER), so
   // pre-select the current default — a re-run Enter-through then preserves it
-  // instead of silently resetting it to claude. Fall back to claude if the
-  // persisted default isn't an offered option (e.g. its provider was removed).
+  // instead of silently resetting it. Fall back to opencode if the persisted
+  // default isn't an offered option (e.g. its provider was removed).
   const currentDefault = options.some((o) => o.value === DEFAULT_AGENT_PROVIDER)
     ? DEFAULT_AGENT_PROVIDER
-    : 'claude';
+    : 'opencode';
   const choice = ensureAnswer(
     await brightSelect<string>({
       message: 'Which agent runtime should power your assistant?',

@@ -3,12 +3,12 @@
  * step render from this map instead of hardcoding provider names in the setup
  * flow (same capability-not-name rule as the host provider-container registry).
  *
- * `claude` is the built-in default: it has no `runAuth` of its own, which the
- * setup flow reads as "run the standard auth step". A provider payload adds
- * itself by shipping a `setup/providers/<name>.ts` with a top-level
- * `registerSetupProvider(...)` call and appending one import line to the
- * `setup/providers/index.ts` barrel — the same shape as the host and container
- * provider registries, guarded the same way (a barrel-driven registration test).
+ * `opencode` is the default: every entry supplies `runAuth` (the standard
+ * Claude auth step is gone). A provider payload adds itself by shipping a
+ * `setup/providers/<name>.ts` with a top-level `registerSetupProvider(...)`
+ * call and appending one import line to the `setup/providers/index.ts` barrel
+ * — the same shape as the host and container provider registries, guarded the
+ * same way (a barrel-driven registration test).
  */
 import type { AssistContext } from '../lib/opencode-assist.js'; // type-only — registry stays runtime-dependency-free
 
@@ -36,12 +36,6 @@ export interface SetupProviderEntry {
 
 const registry = new Map<string, SetupProviderEntry>();
 
-registry.set('claude', {
-  value: 'claude',
-  label: 'Claude',
-  hint: 'default — Anthropic subscription or API key',
-});
-
 export function registerSetupProvider(entry: SetupProviderEntry): void {
   if (registry.has(entry.value)) {
     throw new Error(`Setup provider already registered: ${entry.value}`);
@@ -53,7 +47,7 @@ export function getSetupProvider(name: string): SetupProviderEntry | undefined {
   return registry.get(name.toLowerCase());
 }
 
-/** Claude (the default) first, then the rest in registration order. */
+/** Registration order; opencode is the only entry. */
 export function listSetupProviders(): SetupProviderEntry[] {
   return [...registry.values()];
 }

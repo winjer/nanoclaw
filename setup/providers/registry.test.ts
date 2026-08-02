@@ -19,11 +19,12 @@ import { getSetupProvider, listSetupProviders } from './registry.js';
 import './index.js'; // the real setup provider barrel — triggers self-registration
 
 describe('setup provider registry', () => {
-  it('always carries claude as the built-in default with the standard auth flow', () => {
-    const claude = getSetupProvider('claude');
-    expect(claude).toBeDefined();
-    expect(claude!.runAuth).toBeUndefined();
-    expect(listSetupProviders()[0]!.value).toBe('claude');
+  it('carries opencode as the registered default with its own auth flow', () => {
+    const opencode = getSetupProvider('opencode');
+    expect(opencode).toBeDefined();
+    expect(opencode!.runAuth).toBeTypeOf('function');
+    expect(listSetupProviders()[0]!.value).toBe('opencode');
+    expect(getSetupProvider('claude')).toBeUndefined();
   });
 });
 
