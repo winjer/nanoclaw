@@ -11,6 +11,7 @@
  */
 import {
   bridgeStatus,
+  createFolder,
   fetchHeaders,
   listFolders,
   moveMessage,
@@ -208,6 +209,28 @@ registerResource({
         const s = data as Awaited<ReturnType<typeof bridgeStatus>>;
         if (!s.reachable) return `Bridge UNREACHABLE: ${s.error ?? 'unknown error'}`;
         return `Bridge OK — ${s.folders} folders, INBOX ${s.inboxTotal} messages (${s.inboxUnseen} unseen)`;
+      },
+    },
+
+    'create-folder': {
+      access: 'open',
+      description:
+        'Create a mail folder.\n\n' +
+        'Idempotent — if the folder already exists, this succeeds and reports created:false rather than erroring. ' +
+        'The path may contain a slash to create a nested folder (e.g. "Archive/Receipts") in one call.',
+      args: [
+        {
+          name: 'path',
+          type: 'string',
+          description: 'Folder path to create, e.g. "Receipts" or "Archive/Receipts".',
+          required: true,
+        },
+      ],
+      examples: ['ncl mail create-folder --path Receipts', 'ncl mail create-folder --path Archive/Receipts'],
+      handler: async (args) => createFolder(requireStr(args.path, '--path')),
+      formatHuman: (data) => {
+        const r = data as { path: string; created: boolean };
+        return r.created ? `Created folder "${r.path}"` : `Folder "${r.path}" already existed`;
       },
     },
   },

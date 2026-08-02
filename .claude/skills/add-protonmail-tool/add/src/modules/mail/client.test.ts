@@ -12,6 +12,7 @@ const imap = {
   fetch: vi.fn(),
   fetchOne: vi.fn(),
   messageMove: vi.fn(),
+  mailboxCreate: vi.fn(),
   messageFlagsAdd: vi.fn().mockResolvedValue(true),
   messageFlagsRemove: vi.fn().mockResolvedValue(true),
 };
@@ -178,6 +179,59 @@ describe('moveMessage', () => {
 
     const { moveMessage } = await import('./client.js');
     expect((await moveMessage('INBOX:7', 'Receipts')).handle).toBe('Receipts:unknown');
+  });
+});
+
+describe('createFolder', () => {
+  it('reports created:true for a new folder', async () => {
+    imap.mailboxCreate.mockResolvedValue({ path: 'Receipts', created: true });
+
+    const { createFolder } = await import('./client.js');
+    expect(await createFolder('Receipts')).toEqual({ path: 'Receipts', created: true });
+  });
+
+  it('reports created:false when the folder already existed, without throwing', async () => {
+    imap.mailboxCreate.mockResolvedValue({ path: 'Receipts', created: false });
+
+    const { createFolder } = await import('./client.js');
+    expect(await createFolder('Receipts')).toEqual({ path: 'Receipts', created: false });
+  });
+
+  it('passes nested paths straight through to mailboxCreate', async () => {
+    imap.mailboxCreate.mockResolvedValue({ path: 'Archive/Receipts', created: true });
+
+    const { createFolder } = await import('./client.js');
+    await createFolder('Archive/Receipts');
+
+    expect(imap.mailboxCreate).toHaveBeenCalledWith('Archive/Receipts');
+  });
+
+  it('reports created:false when Proton Bridge throws a non-RFC5530 "already exists" error', async () => {
+    // imapflow only translates CREATE failures into `created: false` when the
+    // server sends the RFC 5530 ALREADYEXISTS response code. Proton Bridge
+    // replies with a plain `NO ... already exists` and no response code, so
+    // imapflow throws — confirmed against the real Bridge (see task-2-report).
+    const err = Object.assign(new Error('Command failed'), {
+      response: '6 NO a mailbox with that name already exists',
+      responseStatus: 'NO',
+      responseText: 'a mailbox with that name already exists',
+    });
+    imap.mailboxCreate.mockRejectedValue(err);
+
+    const { createFolder } = await import('./client.js');
+    expect(await createFolder('Folders/Receipts')).toEqual({ path: 'Folders/Receipts', created: false });
+  });
+
+  it('rethrows other CREATE failures unchanged', async () => {
+    const err = Object.assign(new Error('Command failed'), {
+      response: '6 NO invalid mailbox name ["bogus"]: operation not allowed',
+      responseStatus: 'NO',
+      responseText: 'invalid mailbox name ["bogus"]: operation not allowed',
+    });
+    imap.mailboxCreate.mockRejectedValue(err);
+
+    const { createFolder } = await import('./client.js');
+    await expect(createFolder('bogus')).rejects.toThrow('Command failed');
   });
 });
 

@@ -187,6 +187,26 @@ export async function moveMessage(handle: string, to: string): Promise<{ handle:
   });
 }
 
+export async function createFolder(path: string): Promise<{ path: string; created: boolean }> {
+  return withClient(async (client) => {
+    try {
+      const res = await client.mailboxCreate(path);
+      return { path: res.path, created: res.created };
+    } catch (e) {
+      // imapflow reports `created: false` gracefully only when the server sends
+      // the RFC 5530 ALREADYEXISTS response code. Proton Bridge doesn't — it
+      // replies with a plain `NO ... already exists` and no response code — so
+      // imapflow throws instead. Detect that text ourselves so this stays
+      // idempotent against the real server, not just spec-compliant ones.
+      const responseText = (e as { responseText?: unknown })?.responseText;
+      if (typeof responseText === 'string' && /already exists/i.test(responseText)) {
+        return { path, created: false };
+      }
+      throw e;
+    }
+  });
+}
+
 const FLAGS: Record<string, { flag: string; add: boolean }> = {
   seen: { flag: '\\Seen', add: true },
   unseen: { flag: '\\Seen', add: false },

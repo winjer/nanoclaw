@@ -17,6 +17,12 @@ executed host-side.
   that changes message state.
 - `ncl mail send --subject S --body B` — email the user.
 - `ncl mail status` — check Bridge. Run this first when a mail verb fails.
+- `ncl mail create-folder --path <folder>` — create a folder (nested paths like
+  `Archive/Receipts` work in one call). Idempotent: safe to call before filing
+  even if the folder might already exist. A bare top-level name is rejected by
+  Proton Bridge — custom folders must live under an existing top-level name
+  (usually `Folders`, e.g. `Folders/Receipts`); check `ncl mail folders` first
+  to see the real prefix in use.
 
 ## Handles
 

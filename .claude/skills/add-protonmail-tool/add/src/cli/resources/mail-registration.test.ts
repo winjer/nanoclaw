@@ -25,10 +25,11 @@ const VERBS = [
   'mail-flag',
   'mail-send',
   'mail-status',
+  'mail-create-folder',
 ];
 
 describe('mail resource registration', () => {
-  it('registers all eight verbs via the resource barrel', () => {
+  it('registers all nine verbs via the resource barrel', () => {
     const names = listCommands().map((c) => c.name);
     for (const verb of VERBS) {
       expect(names, `${verb} not registered`).toContain(verb);

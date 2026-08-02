@@ -5,7 +5,7 @@ description: Add ProtonMail access as `ncl mail` verbs (search, read, headers, m
 
 # Add ProtonMail Tool
 
-Adds eight `ncl mail` verbs backed by Proton Mail Bridge. IMAP and SMTP work
+Adds nine `ncl mail` verbs backed by Proton Mail Bridge. IMAP and SMTP work
 happens in the host process; containers send request frames over the existing
 `ncl` socket, so no credential and no mail port is exposed to an agent.
 
@@ -114,7 +114,7 @@ pnpm exec vitest run src/modules/mail/ src/cli/resources/mail-registration.test.
 All must be clean. The integration guards are:
 
 - `mail-registration.test.ts` — imports the real resource barrel and asserts the
-  eight verbs registered and that `'mail'` is in `GROUP_SCOPE_RESOURCES`. Red if
+  nine verbs registered and that `'mail'` is in `GROUP_SCOPE_RESOURCES`. Red if
   either reach-in is dropped, or if a dependency is missing (the import throws).
 - `config.test.ts` — asserts the seven keys are in the `src/config.ts` allowlist.
 - `mail-instructions-compose.test.ts` — asserts the fragment is where
