@@ -70,10 +70,10 @@ import './opencode.js';
 
 ### 4. Add the agent-runner dependency
 
-Pinned. Bump deliberately, not with `bun update`. Use `1.4.17` — must match the `opencode-ai` CLI version pinned in step 5. The 1.14.x SDK has a completely different API and is **incompatible** with the current provider code.
+Pinned. Bump deliberately, not with `bun update`. Use `1.18.11` — must match the `opencode-ai` CLI version pinned in step 5. The 1.14.x SDK has a completely different API and is **incompatible** with the current provider code.
 
 ```bash
-cd container/agent-runner && bun add @opencode-ai/sdk@1.4.17 && cd -
+cd container/agent-runner && bun add @opencode-ai/sdk@1.18.11 && cd -
 ```
 
 ### 5. Add `opencode-ai` to the container Dockerfile
@@ -83,7 +83,7 @@ Two edits to `container/Dockerfile`, both idempotent (skip if already present):
 **(a)** In the "Pin CLI versions" ARG block (around line 22), add after `ARG VERCEL_VERSION=...`:
 
 ```dockerfile
-ARG OPENCODE_VERSION=1.4.17
+ARG OPENCODE_VERSION=1.18.11
 ```
 
 > **Do not use `latest`** — the CLI and SDK must be the same version. `latest` silently upgrades the CLI to 1.14.x which has a breaking session API change (UUID session IDs → `ses_` prefix) incompatible with SDK 1.4.x.

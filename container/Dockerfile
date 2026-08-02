@@ -19,10 +19,9 @@ ARG INSTALL_CJK_FONTS=false
 # Pin versions for reproducibility. Bump deliberately — unpinned installs mean
 # every rebuild silently picks up the latest and can break in lockstep across
 # all users. The global Node CLIs (agent-browser, vercel) are pinned in
-# cli-tools.json so a skill can add one with a json-merge; opencode-ai and
-# Bun are pinned here as ARGs (they install from separate sources).
+# cli-tools.json so a skill can add one with a json-merge; Bun is pinned here
+# as an ARG (it installs from a separate source).
 ARG BUN_VERSION=1.3.12
-ARG OPENCODE_VERSION=1.4.17
 
 # ---- System dependencies -----------------------------------------------------
 # tini: correct PID 1 / signal forwarding so outbound.db writes finalize on
@@ -103,9 +102,6 @@ RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 COPY cli-tools.json install-cli-tools.sh /tmp/
 RUN --mount=type=cache,target=/root/.cache/pnpm \
     sh /tmp/install-cli-tools.sh /tmp/cli-tools.json
-
-RUN --mount=type=cache,target=/root/.cache/pnpm \
-    pnpm install -g "opencode-ai@${OPENCODE_VERSION}"
 
 # ---- ncl CLI wrapper ----------------------------------------------------------
 # Actual script lives in the mounted source at /app/src/cli/ncl.ts.

@@ -9,8 +9,10 @@
  * 127.0.0.1 even when HTTPS_PROXY is set by OneCLI.
  */
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 
+import { readEnvFile } from '../env.js';
 import { registerProviderContainerConfig } from './provider-container-registry.js';
 
 function mergeNoProxy(current: string | undefined, additions: string): string {
@@ -32,15 +34,32 @@ registerProviderContainerConfig('opencode', (ctx) => {
   const opencodeDir = path.join(ctx.sessionDir, 'opencode-xdg');
   fs.mkdirSync(opencodeDir, { recursive: true });
 
+  const opencodeDataDir = path.join(opencodeDir, 'opencode');
+  fs.mkdirSync(opencodeDataDir, { recursive: true });
+  const hostAuthFile = path.join(os.homedir(), '.local', 'share', 'opencode', 'auth.json');
+  if (fs.existsSync(hostAuthFile)) {
+    fs.copyFileSync(hostAuthFile, path.join(opencodeDataDir, 'auth.json'));
+    fs.chmodSync(path.join(opencodeDataDir, 'auth.json'), 0o644);
+  }
+
   const env: Record<string, string> = {
     XDG_DATA_HOME: '/opencode-xdg',
-    NO_PROXY: mergeNoProxy(ctx.hostEnv.NO_PROXY, '127.0.0.1,localhost'),
-    no_proxy: mergeNoProxy(ctx.hostEnv.no_proxy, '127.0.0.1,localhost'),
   };
+  const dotenv = readEnvFile(['OPENCODE_PROVIDER', 'OPENCODE_MODEL', 'OPENCODE_SMALL_MODEL', 'ANTHROPIC_BASE_URL']);
   for (const key of ['OPENCODE_PROVIDER', 'OPENCODE_MODEL', 'OPENCODE_SMALL_MODEL'] as const) {
-    const value = ctx.hostEnv[key];
-    if (value) env[key] = value;
+    if (dotenv[key]) env[key] = dotenv[key]!;
   }
+
+  let proxyBypass = '127.0.0.1,localhost';
+  if (dotenv.ANTHROPIC_BASE_URL) {
+    env.ANTHROPIC_BASE_URL = dotenv.ANTHROPIC_BASE_URL;
+    try {
+      const host = new URL(dotenv.ANTHROPIC_BASE_URL).hostname;
+      proxyBypass = `${proxyBypass},${host}`;
+    } catch {}
+  }
+  env.NO_PROXY = mergeNoProxy(ctx.hostEnv.NO_PROXY, proxyBypass);
+  env.no_proxy = mergeNoProxy(ctx.hostEnv.no_proxy, proxyBypass);
 
   return {
     mounts: [{ hostPath: opencodeDir, containerPath: '/opencode-xdg', readonly: false }],

@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'child_process';
+import fs from 'fs';
 
 import { createOpencodeClient, type OpencodeClient } from '@opencode-ai/sdk';
 
@@ -34,11 +35,19 @@ function spawnOpencodeServer(config: Record<string, unknown>, timeoutMs = 10_000
   return new Promise((resolve, reject) => {
     const hostname = '127.0.0.1';
     const port = 4096;
+    const configFile = '/tmp/nanoclaw-opencode.json';
+    try {
+      fs.writeFileSync(configFile, JSON.stringify(config, null, 2));
+    } catch {
+      reject(new Error('Failed to write opencode config file'));
+      return;
+    }
+    const serverEnv: Record<string, string | undefined> = { ...process.env, OPENCODE_CONFIG: configFile };
+    delete serverEnv.OPENCODE_PROVIDER;
+    delete serverEnv.OPENCODE_MODEL;
+    delete serverEnv.OPENCODE_SMALL_MODEL;
     const proc = spawn('opencode', ['serve', `--hostname=${hostname}`, `--port=${port}`], {
-      env: {
-        ...process.env,
-        OPENCODE_CONFIG_CONTENT: JSON.stringify(config),
-      },
+      env: serverEnv,
       detached: true,
     });
 
@@ -97,7 +106,7 @@ function buildOpenCodeConfig(options: ProviderOptions): Record<string, unknown> 
     .filter((mid, i, a) => a.indexOf(mid as string) === i);
 
   const providerOptions: Record<string, unknown> =
-    provider === 'anthropic'
+    provider === 'anthropic' || provider.startsWith('opencode') || provider === 'zai-coding-plan'
       ? {}
       : {
           [provider]: {
