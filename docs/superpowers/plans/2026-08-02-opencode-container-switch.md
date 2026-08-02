@@ -459,6 +459,59 @@ After Plan 2:
 - READMEs/docs name opencode as the runtime (Claude Code references gone except the format-standard citation + the `CLAUDE.md` filename convention).
 - The in-container `claude.ts` provider source stays (trunk default, harmless, bricked by the missing CLI).
 
-## Follow-up
+### Task 10: Anthropic-credential migration-path cleanup (Plan-2 amendment)
 
-- **Plan 3 — `/use-opencode` skill packaging.** Snapshot Plans 1 + 2 into `.claude/skills/use-opencode/` cargo + `nc:` directive fences, with pre-flight checks for each backend preset. Re-run on a clean checkout to confirm idempotency.
+**Files:**
+- Delete: `setup/auth.ts` (Anthropic-specific `--step auth` credential step, invoked only by `migrate-v2.sh:489`)
+- Modify: `migrate-v2.sh` (remove the `--step auth` invocation + its AUTH_LOG/AUTH_ERR handling), `setup/index.ts` (remove the `auth: () => import('./auth.js')` step registration), `setup/lib/opencode-assist.ts` (repoint `STEP_FILES.auth` to the opencode setup-provider), `setup/lib/windowed-runner.ts:14,212` (fix `offerOpencodeAssist` → `offerCodingAgentOnFailure` comment misnaming from Task 5)
+
+**Context surfaced during Task 5 review:** `setup/auth.ts` is an Anthropic-credential step (`findAnthropicSecret` type filter, `createAnthropicSecret --host-pattern api.anthropic.com`) invoked only by `migrate-v2.sh:489` (the v1→v2 migration path; NOT the main `nanoclaw.sh` flow, which routes through `auto.ts` → the opencode `runAuth`). After Plan 2 drops Anthropic, this `--step auth` registration creates a useless Anthropic secret. The generic `setup/provider-auth.ts` (`--step provider-auth <provider>`) calls `entry.runAuth()` and is the right home for an opencode credential step (e.g. `--step provider-auth opencode` for a standalone re-auth); the main `bash nanoclaw.sh` flow's `runAuth` handles the credential at install time.
+
+Also folds two Task-5 Minors: `STEP_FILES.auth: ['setup/auth.ts']` (now points at the to-be-deleted Anthropic file → repoint to the opencode setup-provider) and `windowed-runner.ts:14,212` comment `offerOpencodeAssist` (a function that doesn't exist — the real call is `offerCodingAgentOnFailure`).
+
+- [ ] **Step 1: Confirm `setup/auth.ts` has no live consumer beyond migrate-v2.sh's `--step auth`**
+
+Run: `grep -rn "setup/auth.ts\|--step auth\|'./auth.js'\|from './auth" setup/ migrate-v2.sh scripts/ src/ --include="*.ts" --include="*.sh"`. Expected: `migrate-v2.sh:489` (`--step auth`), `setup/index.ts:25` (`auth: () => import('./auth.js')`), `setup/lib/opencode-assist.ts:39` (`STEP_FILES.auth: ['setup/auth.ts']`). No other live consumer. If an import of `./auth.js` survives in non-deleted code, STOP and report.
+
+- [ ] **Step 2: Delete `setup/auth.ts`**
+
+```bash
+git rm setup/auth.ts
+```
+
+- [ ] **Step 3: Remove the `auth` step registration from `setup/index.ts`**
+
+Delete the `auth: () => import('./auth.js'),` line from the `STEPS` map (around line 25). Leave `provider-auth` (the generic step) and the other steps intact.
+
+- [ ] **Step 4: Remove `--step auth` from `migrate-v2.sh`**
+
+Find the block around line 489 (`if pnpm exec tsx setup/index.ts --step auth > "$AUTH_LOG" 2>"$AUTH_ERR"; then ...`) + its preceding `AUTH_LOG`/`AUTH_ERR` variable setup + the conditional handling that follows. Read the surrounding context first; the block likely pre-registers the Anthropic credential from a migrated `.env`'s `ANTHROPIC_API_KEY`/`CLAUDE_CODE_OAUTH_TOKEN`. With Anthropic gone, this block is dead — remove it cleanly (the variables + the `if … then … fi` + any fallback). Leave the surrounding migration flow intact. Verify with `bash -n migrate-v2.sh`.
+
+- [ ] **Step 5: Repoint `STEP_FILES.auth` in `setup/lib/opencode-assist.ts`**
+
+`STEP_FILES.auth: ['setup/auth.ts']` → `STEP_FILES.auth: ['setup/providers/opencode.ts', 'setup/auto.ts']` (the actual auth flow: the opencode setup-provider's `runAuth` + the dispatch site). This is what opencode-assist hands the agent on an `auth`-step failure.
+
+- [ ] **Step 6: Fix the `windowed-runner.ts` comment misnaming**
+
+`setup/lib/windowed-runner.ts:14` and `:212` — the Task-5 refresh renamed `offerClaudeAssist` → `offerOpencodeAssist`, but `offerOpencodeAssist` doesn't exist (the real call is `offerCodingAgentOnFailure`). Change both comments to `offerCodingAgentOnFailure`. (Read the lines first to confirm the exact comment text.)
+
+- [ ] **Step 7: typecheck + test + verify no `--step auth` survives**
+
+Run:
+```
+pnpm run typecheck
+pnpm test
+grep -rn "--step auth\b\|setup/auth.ts\|from './auth" setup/ migrate-v2.sh scripts/ src/ --include="*.ts" --include="*.sh" || echo "clean"
+```
+typecheck + full suite green; the grep returns clean (no `--step auth`, no `setup/auth.ts`, no `./auth.js` import). The `auth` key is gone from `setup/index.ts`'s STEPS; `--step auth` is gone from `migrate-v2.sh`; `STEP_FILES.auth` points at the opencode provider.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add -A setup/ migrate-v2.sh
+git commit -m "feat(setup): remove Anthropic-credential migration step (setup/auth.ts + migrate-v2 --step auth), repoint auth-step hints"
+```
+
+---
+
+## Follow-up
