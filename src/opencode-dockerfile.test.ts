@@ -17,9 +17,7 @@ function manifest(): Array<{ name: string; version: string; onlyBuilt?: boolean 
 }
 
 function packageJson(): { dependencies?: Record<string, string> } {
-  return JSON.parse(
-    fs.readFileSync(path.join(repoRoot(), 'container', 'agent-runner', 'package.json'), 'utf-8'),
-  );
+  return JSON.parse(fs.readFileSync(path.join(repoRoot(), 'container', 'agent-runner', 'package.json'), 'utf-8'));
 }
 
 describe('container installs the OpenCode CLI via the cli-tools manifest', () => {
