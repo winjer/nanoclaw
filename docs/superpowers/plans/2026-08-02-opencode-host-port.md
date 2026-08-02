@@ -43,11 +43,19 @@
 | `setup/lib/opencode-handoff.ts` | Create | Port of `claude-handoff.ts`. Interactive handoff: spawn `opencode run -i --auto "<ctx>"`, shared session across handoffs via `--session`. |
 | `setup/lib/tz-from-opencode.ts` | Create | Port of `tz-from-claude.ts`. Headless timezone resolution via `opencode run`. |
 | `setup/auto.ts` | Modify | Swap the three claude imports → opencode; change the hint line at ~666. |
+| `setup/lib/runner.ts` | Modify | `offerClaudeOnFailure` import + all call sites → `offerCodingAgentOnFailure` from `./opencode-handoff.js`. |
+| `setup/lib/windowed-runner.ts` | Modify | Same rewire as `runner.ts`. |
+| `setup/lib/skill-driver.ts` | Modify | `offerClaudeHandoff` import + call sites → `offerOpencodeHandoff`; import path → `./opencode-handoff.js`. |
+| `setup/lib/skill-driver.test.ts` | Modify | `vi.mock('./claude-handoff.js', …)` → `vi.mock('./opencode-handoff.js', …)`; mocked export `offerClaudeHandoff` → `offerOpencodeHandoff`; update the comment. |
+| `setup/providers/registry.ts` | Modify | `import type { AssistContext }` path → `../lib/opencode-assist.js`. |
+| `setup/lib/claude-handoff.ts` | **Delete** | Replaced by `opencode-handoff.ts`. |
+| `setup/lib/claude-assist.ts` | **Delete** | Replaced by `opencode-assist.ts`. |
+| `setup/lib/tz-from-claude.ts` | **Delete** | Replaced by `tz-from-opencode.ts`. |
 | `migrate-v2.sh` | Modify | `exec` into opencode instead of claude; update "exit Claude Code" warnings. |
 | `README.md`, `README_zh.md`, `README_ja.md`, `README_ko.md`, `CONTRIBUTING.md`, `docs/SPEC.md`, `docs/REQUIREMENTS.md`, `docs/build-and-runtime.md`, `docs/ollama.md`, `docs/SDK_DEEP_DIVE.md`, `docs/migration-dev.md`, `CHANGELOG.md` | Modify | Replace host-side "Claude Code" references with opencode. |
 | `setup/auto-no-claude-refs.test.ts` | Create | Guard: `setup/auto.ts` does not import the deleted-in-Plan-2 claude modules and does not reference `install-claude.sh`. |
 
-**Not touched in Plan 1** (explicitly deferred): `setup/register-claude-token.sh`, `setup/install-claude.sh`, `setup/lib/captured-token.ts`, the Anthropic credential step in `setup/auto.ts` (`runAuthStep`/`runSubscriptionAuth`), `container/cli-tools.json`, `.claude/settings*.json`. These are Plan 2's scope (drop-Anthropic).
+**Not touched in Plan 1** (explicitly deferred): `setup/register-claude-token.sh`, `setup/install-claude.sh`, `setup/lib/captured-token.ts` (still invoked directly by `register-claude-token.sh` via tsx — delete in Plan 2 with the script), the Anthropic credential step in `setup/auto.ts` (`runAuthStep`/`runSubscriptionAuth`), `container/cli-tools.json`, `.claude/settings*.json`. These are Plan 2's scope (drop-Anthropic).
 
 ---
 
@@ -731,50 +739,85 @@ git commit -m "feat(setup): tz-from-opencode timezone fallback"
 
 ---
 
-### Task 6: Wire opencode modules into setup/auto.ts
+### Task 6: Wire opencode modules into all consumers + delete the claude originals
 
 **Files:**
-- Modify: `setup/auto.ts`
-- Test: `setup/auto-no-claude-refs.test.ts` (Task 9 creates the stronger guard; this task just swaps imports + one hint line)
+- Modify: `setup/auto.ts`, `setup/lib/runner.ts`, `setup/lib/windowed-runner.ts`, `setup/lib/skill-driver.ts`, `setup/lib/skill-driver.test.ts`, `setup/providers/registry.ts`
+- Delete: `setup/lib/claude-handoff.ts`, `setup/lib/claude-assist.ts`, `setup/lib/tz-from-claude.ts`
+- Test: `setup/auto-no-claude-refs.test.ts` (Task 9 creates the guard)
 
 **Interfaces:**
-- Consumes: `offerCodingAgentOnFailure` from `opencode-handoff.js` (Task 4), `opencodeCliAvailable` + `resolveTimezoneViaOpencode` from `tz-from-opencode.js` (Task 5).
+- Consumes: `offerCodingAgentOnFailure`, `offerOpencodeHandoff`, `isHelpEscape`, `validateWithHelpEscape` from `opencode-handoff.js` (Task 4); `opencodeCliAvailable` + `resolveTimezoneViaOpencode` from `tz-from-opencode.js` (Task 5); `AssistContext` re-exported from `opencode-assist.js` (Task 3).
 
-- [ ] **Step 1: Find every claude-import + claude-handoff call site**
+**Pre-check — there are SIX consumer files, not just `auto.ts`:** The pre-flight scan found `runner.ts`, `windowed-runner.ts`, `skill-driver.ts`, `skill-driver.test.ts`, and `providers/registry.ts` also import from the claude originals. All six must be rewired before the originals are deleted or typecheck breaks.
 
-Run: `grep -n "claude-handoff\|claude-assist\|tz-from-claude\|offerClaudeOnFailure\|resolveTimezoneViaClaude\|claudeCliAvailable" setup/auto.ts`
-Note each line; they cluster around the imports (top) and the timezone + failure-handoff call sites.
+- [ ] **Step 1: Enumerate every claude-original import across setup/**
 
-- [ ] **Step 2: Swap the three imports**
+Run: `grep -rn "claude-handoff\|claude-assist\|tz-from-claude" setup/ src/ --include="*.ts"`
+Expected hits in: `setup/auto.ts`, `setup/lib/runner.ts`, `setup/lib/windowed-runner.ts`, `setup/lib/skill-driver.ts`, `setup/lib/skill-driver.test.ts`, `setup/providers/registry.ts`. (Comment-only hits in `theme.ts`/`windowed-runner.ts`/`run-suggested.sh`/`register-claude-token.sh` are handled separately or are cosmetic.)
 
-In `setup/auto.ts`, replace:
+- [ ] **Step 2: Rewire `setup/auto.ts`**
+
 - `import { offerClaudeOnFailure } from './lib/claude-handoff.js';` → `import { offerCodingAgentOnFailure } from './lib/opencode-handoff.js';`
 - `import { claudeCliAvailable, resolveTimezoneViaClaude } from './lib/tz-from-claude.js';` → `import { opencodeCliAvailable, resolveTimezoneViaOpencode } from './lib/tz-from-opencode.js';`
-- Remove the `claude-assist` import if present (it's pulled in transitively via claude-handoff's `offerClaudeOnFailure` dispatcher; the opencode equivalent does the same).
+- Every `offerClaudeOnFailure(...)` call → `offerCodingAgentOnFailure(...)`; every `resolveTimezoneViaClaude(...)` → `resolveTimezoneViaOpencode(...)`; every `claudeCliAvailable()` → `opencodeCliAvailable()`.
+- Line ~666: `['Open Claude Code:', 'claude'],` → `['Open opencode:', 'opencode'],`.
 
-- [ ] **Step 3: Swap the two call sites**
+- [ ] **Step 3: Rewire `setup/lib/runner.ts`**
 
-- Every `offerClaudeOnFailure({...})` call → `offerCodingAgentOnFailure({...})`.
-- Every `resolveTimezoneViaClaude(...)` → `resolveTimezoneViaOpencode(...)`.
-- Every `claudeCliAvailable()` → `opencodeCliAvailable()`.
+Line 21: `import { offerClaudeOnFailure } from './claude-handoff.js';` → `import { offerCodingAgentOnFailure } from './opencode-handoff.js';`. Then rename every `offerClaudeOnFailure(...)` call site within the file → `offerCodingAgentOnFailure(...)`.
 
-- [ ] **Step 4: Change the hint line at ~666**
+- [ ] **Step 4: Rewire `setup/lib/windowed-runner.ts`**
 
-Replace `['Open Claude Code:', 'claude'],` → `['Open opencode:', 'opencode'],`.
+Line 21: `import { offerClaudeOnFailure } from './claude-handoff.js';` → `import { offerCodingAgentOnFailure } from './opencode-handoff.js';`. Rename every call site. (Line 8's comment "Models the UI on claude-assist.ts's" is cosmetic — leave it, or update to opencode-assist.ts; either is fine.)
 
-- [ ] **Step 5: Typecheck + build**
+- [ ] **Step 5: Rewire `setup/lib/skill-driver.ts`**
 
-Run: `pnpm run typecheck`
-Expected: clean. (No reference to the deleted symbols should remain.)
+Line 36: `import { isHelpEscape, offerClaudeHandoff, validateWithHelpEscape } from './claude-handoff.js';` → `import { isHelpEscape, offerOpencodeHandoff, validateWithHelpEscape } from './opencode-handoff.js';`. Rename every `offerClaudeHandoff(...)` call site → `offerOpencodeHandoff(...)`.
 
-Run: `pnpm run build`
-Expected: clean.
+- [ ] **Step 6: Rewire `setup/lib/skill-driver.test.ts`**
 
-- [ ] **Step 6: Commit**
+The mock at lines 23-26:
+```typescript
+vi.mock('./claude-handoff.js', async (importActual) => {
+  const actual = await importActual<typeof import('./claude-handoff.js')>();
+  return { ...actual, offerClaudeHandoff: ce.handoffSpy };
+});
+```
+→
+```typescript
+vi.mock('./opencode-handoff.js', async (importActual) => {
+  const actual = await importActual<typeof import('./opencode-handoff.js')>();
+  return { ...actual, offerOpencodeHandoff: ce.handoffSpy };
+});
+```
+Update the comments at lines 9-13 and 21-22 that say "claude-handoff mocks" / "interactive Claude handoff" / "never spawns Claude" → opencode equivalents.
+
+- [ ] **Step 7: Rewire `setup/providers/registry.ts`**
+
+Line 13: `import type { AssistContext } from '../lib/claude-assist.js';` → `import type { AssistContext } from '../lib/opencode-assist.js';` (Task 3 re-exports `AssistContext`).
+
+- [ ] **Step 8: Delete the three claude originals**
 
 ```bash
-git add setup/auto.ts
-git commit -m "feat(setup): wire opencode host-side coding agent into auto.ts"
+git rm setup/lib/claude-handoff.ts setup/lib/claude-assist.ts setup/lib/tz-from-claude.ts
+```
+
+Leave `setup/lib/captured-token.ts` — it is still invoked directly by `setup/register-claude-token.sh` via `pnpm exec tsx` (Plan 2 deletes both).
+
+- [ ] **Step 9: Typecheck + build + full test suite**
+
+Run: `pnpm run typecheck`
+Expected: clean — no remaining reference to the deleted modules. If typecheck reports an import of `claude-handoff`/`claude-assist`/`tz-from-claude`, grep found a consumer Step 1 missed; rewire it.
+
+Run: `pnpm run build && pnpm test`
+Expected: clean. (`skill-driver.test.ts` must still pass with the renamed mock.)
+
+- [ ] **Step 10: Commit**
+
+```bash
+git add -A setup/
+git commit -m "feat(setup): wire opencode into all consumers, delete claude host-side originals"
 ```
 
 ---
@@ -899,21 +942,22 @@ git commit -m "docs: switch host-side Claude Code references to opencode"
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { execSync } from 'child_process';
 
 const AUTO_TS = fs.readFileSync(path.join(process.cwd(), 'setup/auto.ts'), 'utf-8');
 
-describe('setup/auto.ts host-side coding agent is opencode', () => {
-  it('imports opencode-handoff, not claude-handoff', () => {
+describe('setup host-side coding agent is opencode', () => {
+  it('setup/auto.ts imports opencode-handoff, not claude-handoff', () => {
     expect(AUTO_TS).toMatch(/from\s+'\.\/lib\/opencode-handoff\.js'/);
     expect(AUTO_TS).not.toMatch(/from\s+'\.\/lib\/claude-handoff\.js'/);
   });
 
-  it('imports tz-from-opencode, not tz-from-claude', () => {
+  it('setup/auto.ts imports tz-from-opencode, not tz-from-claude', () => {
     expect(AUTO_TS).toMatch(/from\s+'\.\/lib\/tz-from-opencode\.js'/);
     expect(AUTO_TS).not.toMatch(/from\s+'\.\/lib\/tz-from-claude\.js'/);
   });
 
-  it('calls offerCodingAgentOnFailure, not offerClaudeOnFailure', () => {
+  it('setup/auto.ts calls offerCodingAgentOnFailure, not offerClaudeOnFailure', () => {
     expect(AUTO_TS).toMatch(/offerCodingAgentOnFailure/);
     expect(AUTO_TS).not.toMatch(/offerClaudeOnFailure/);
   });
@@ -921,6 +965,25 @@ describe('setup/auto.ts host-side coding agent is opencode', () => {
   it('hint line points at opencode', () => {
     expect(AUTO_TS).toMatch(/Open opencode:/);
     expect(AUTO_TS).not.toMatch(/Open Claude Code:/);
+  });
+
+  it('the three claude host-side originals are deleted', () => {
+    for (const f of ['claude-handoff.ts', 'claude-assist.ts', 'tz-from-claude.ts']) {
+      expect(fs.existsSync(path.join(process.cwd(), 'setup/lib', f))).toBe(false);
+    }
+  });
+
+  it('no setup/ or src/ .ts file imports the deleted claude modules', () => {
+    const out = execSync(
+      "grep -rEn 'claude-handoff|claude-assist|tz-from-claude' setup/ src/ --include='*.ts' || true",
+      { encoding: 'utf-8' },
+    );
+    // Comment-only mentions are fine; import lines are not. An import line
+    // matches `from '...claude-...js'`. Filter to import lines and assert none.
+    const importLines = out
+      .split('\n')
+      .filter((l) => /from\s+['"][^'"]*claude-(handoff|assist)['"]/.test(l) || /from\s+['"][^'"]*tz-from-claude['"]/.test(l));
+    expect(importLines).toEqual([]);
   });
 });
 ```
