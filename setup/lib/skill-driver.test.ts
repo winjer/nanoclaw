@@ -392,7 +392,7 @@ describe('thin skill driver', () => {
     expect(opened).toHaveLength(0); // declined → never opened
   });
 
-  it('clackResolveInput intercepts a lone "?" → hands off to Claude with context, then re-asks', async () => {
+  it('clackResolveInput intercepts a lone "?" → hands off to opencode with context, then re-asks', async () => {
     const prevTTY = process.stdout.isTTY;
     process.stdout.isTTY = true; // the `?` help-escape only fires at a real terminal
     try {

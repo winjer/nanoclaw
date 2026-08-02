@@ -83,7 +83,7 @@ function queryOpencode(prompt: string): Promise<string | null> {
   return new Promise((resolve) => {
     // opencode's default formatting is text; no --output-format flag needed.
     const child = spawn('opencode', ['run', prompt], {
-      stdio: ['pipe', 'pipe', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
     let settled = false;
@@ -100,8 +100,6 @@ function queryOpencode(prompt: string): Promise<string | null> {
       settle(code === 0 && stdout.trim() ? stdout : null);
     });
     child.on('error', () => settle(null));
-
-    child.stdin.end(prompt);
   });
 }
 

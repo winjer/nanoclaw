@@ -1,6 +1,5 @@
 import { execSync, spawn, spawnSync } from 'child_process';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 
 import * as p from '@clack/prompts';
@@ -24,7 +23,7 @@ export interface AssistContext {
 }
 
 /**
- * File-path hints per step. Claude reads these on its own via its Read tool
+ * File-path hints per step. opencode reads these on its own via its Read tool
  * rather than us stuffing contents into the prompt. Keys are step names as
  * they appear in fail() calls; values are repo-relative paths.
  */
@@ -45,7 +44,7 @@ export const STEP_FILES: Record<string, string[]> = {
   mounts: ['setup/mounts.ts'],
   service: ['setup/service.ts'],
   'cli-agent': ['setup/cli-agent.ts', 'scripts/init-cli-agent.ts'],
-  timezone: ['setup/timezone.ts', 'setup/lib/tz-from-claude.ts'],
+  timezone: ['setup/timezone.ts', 'setup/lib/tz-from-opencode.ts'],
   channel: ['setup/auto.ts'],
   verify: ['setup/verify.ts'],
   // Channel-specific sub-steps:
@@ -310,19 +309,19 @@ async function queryOpencodeUnderSpinner(
     };
 
     // No hard timeout — debugging can take a long time, and the cost of
-    // cutting Claude off mid-investigation is worse than letting the
+    // cutting opencode off mid-investigation is worse than letting the
     // spinner run. The user can Ctrl-C if they want to abort.
     //
     // Resume the same session across failures in one setup run.
     const opencodeArgs = ['run', '--format', 'json', '--auto'];
     if (opencodeSessionId) {
-      opencodeArgs.push('--continue');
+      opencodeArgs.push('--session', opencodeSessionId);
     }
     opencodeArgs.push(prompt);
 
     const child = spawn('opencode', opencodeArgs, {
       cwd: projectRoot,
-      stdio: ['pipe', 'pipe', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
 
     child.stdout.on('data', (c: Buffer) => {
@@ -359,20 +358,19 @@ async function queryOpencodeUnderSpinner(
       settled = true;
       finish('error', null);
     });
-
-    child.stdin.end(prompt);
   });
 }
 
 // The session id from the first opencode-assist invocation in this process.
-// Subsequent invocations pass `--continue` so opencode sees prior failures
-// as conversation history instead of treating each failure in isolation.
+// Subsequent invocations resume that specific captured session via
+// `--session <id>` so opencode sees prior failures as conversation history
+// instead of treating each failure in isolation.
 let opencodeSessionId: string | null = null;
 
 function parseResponse(
   raw: string,
 ): { reason: string; command: string } | null {
-  // Accept the fields anywhere in the output — Claude sometimes wraps the
+  // Accept the fields anywhere in the output — opencode sometimes wraps the
   // answer in a trailing explanation we can safely ignore.
   const reasonMatch = raw.match(/^\s*REASON:\s*(.+?)\s*$/m);
   const commandMatch = raw.match(/^\s*COMMAND:\s*(.+?)\s*$/m);

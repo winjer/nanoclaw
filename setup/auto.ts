@@ -1211,7 +1211,7 @@ async function runTimezoneStep(): Promise<void> {
       p.log.warn(
         brandBody(
           wrapForGutter(
-            "That's not a standard IANA zone and I can't call Claude to interpret it here — try again with a zone like `America/New_York` or `Europe/London`.",
+            "That's not a standard IANA zone and I can't call opencode to interpret it here — try again with a zone like `America/New_York` or `Europe/London`.",
             4,
           ),
         ),

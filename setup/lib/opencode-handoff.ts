@@ -17,11 +17,10 @@
  *      orienting immediately instead of sitting at an empty prompt — and the
  *      context stays visible in the transcript and survives `--continue`,
  *      which an --append-system-prompt would not.
- *   2a. All handoffs in one setup run share a single session: the first
- *      spawn pins a generated id via `--session`, later spawns pass
- *      `--continue` so opencode keeps the context of earlier handoffs.
- *      (stdio is inherited, so we can't *read* the session id opencode picks —
- *      pinning our own is the only way to find the session again.)
+ *   2a. opencode handoffs share one session across a single setup-driver
+ *       process via `--continue` (resume the last session). We cannot read
+ *       the session id opencode assigns because stdio is inherited, so we
+ *       rely on --continue rather than pinning an id ourselves.
  *   3. When opencode exits (user types /exit, Ctrl-D, or closes the session),
  *      control returns to the setup driver. The driver can then re-offer the
  *      same step (e.g., "How did that go?" select).
@@ -31,7 +30,6 @@
  * attempting to parse it as a real answer.
  */
 import { execSync, spawn } from 'child_process';
-import { randomUUID } from 'crypto';
 import path from 'path';
 
 import * as p from '@clack/prompts';
@@ -100,11 +98,10 @@ export async function offerOpencodeHandoff(ctx: HandoffContext): Promise<boolean
   return spawnInteractiveOpencode(buildHandoffPrompt(ctx));
 }
 
-// opencode handoffs share one session across a single setup-driver process.
-// --session pins our id on first spawn; --continue resumes it afterward.
-// (opencode has no --session-id that takes a fresh UUID the way claude does,
-//  so we generate one and pass --session <id> first, --continue thereafter.)
-const handoffSessionId = `ses_${randomUUID().replace(/-/g, '').slice(0, 24)}`;
+// opencode handoffs share one session across a single setup-driver process
+// via `--continue` (resume the last session). We cannot read the session id
+// opencode assigns because stdio is inherited, so we rely on --continue
+// rather than pinning an id ourselves.
 let handoffSessionStarted = false;
 
 /**
@@ -113,7 +110,7 @@ let handoffSessionStarted = false;
  * the setup driver.
  */
 function spawnInteractiveOpencode(prompt: string): Promise<boolean> {
-  const sessionArgs = handoffSessionStarted ? ['--continue'] : ['--session', handoffSessionId];
+  const sessionArgs = handoffSessionStarted ? ['--continue'] : [];
   return new Promise<boolean>((resolve) => {
     const child = spawn(
       'opencode',
@@ -141,7 +138,7 @@ export const HELP_ESCAPE_SENTINEL = '__NANOCLAW_HELP_ESCAPE__';
 /**
  * Wrap a clack `validate` callback so typing `?` short-circuits validation
  * and returns the HELP_ESCAPE_SENTINEL. Caller should check for the sentinel
- * after awaiting the prompt and trigger offerClaudeHandoff if matched.
+ * after awaiting the prompt and trigger offerOpencodeHandoff if matched.
  *
  * Usage:
  *   const answer = await p.text({
@@ -151,7 +148,7 @@ export const HELP_ESCAPE_SENTINEL = '__NANOCLAW_HELP_ESCAPE__';
  *       return undefined;
  *     }),
  *   });
- *   if (answer === HELP_ESCAPE_SENTINEL) { await offerClaudeHandoff(ctx); ... }
+ *   if (answer === HELP_ESCAPE_SENTINEL) { await offerOpencodeHandoff(ctx); ... }
  */
 export function validateWithHelpEscape(
   inner?: (value: string) => string | Error | undefined,
