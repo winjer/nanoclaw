@@ -36,11 +36,7 @@ export const STEP_FILES: Record<string, string[]> = {
     'container/Dockerfile',
   ],
   onecli: ['setup/onecli.ts'],
-  auth: [
-    'setup/auth.ts',
-    'setup/register-claude-token.sh',
-    'setup/install-claude.sh',
-  ],
+  auth: ['setup/auth.ts'],
   mounts: ['setup/mounts.ts'],
   service: ['setup/service.ts'],
   'cli-agent': ['setup/cli-agent.ts', 'scripts/init-cli-agent.ts'],

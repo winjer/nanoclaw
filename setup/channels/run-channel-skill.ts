@@ -167,8 +167,8 @@ export async function runChannelSkill(
       const more = lines.length > 1 ? ` (+${lines.length - 1} more lines in ${rawLog})` : '';
       p.log.warn(`Needs an agent (${t.kind}): ${lines[0] ?? t.reason}${more}`);
     }
-    // Surface the bounced step's OWN prose as the failure hint + Claude-handoff
-    // context (fail() dims the hint and forwards it to offerClaudeOnFailure),
+    // Surface the bounced step's OWN prose as the failure hint + coding-agent-handoff
+    // context (fail() dims the hint and forwards it to offerCodingAgentOnFailure),
     // instead of a generic "couldn't finish" message. Only a real bounce yields a
     // diagnosis; a purely-deferred run (a missing input) falls back to the generic.
     const diag = firstFailureHint(res);

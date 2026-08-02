@@ -2,7 +2,7 @@
 # Install the opencode CLI on the host via the official native installer.
 # Invoked from setup/lib/opencode-assist.ts (ensureOpencodeReady) when a
 # handoff/assist is needed and `opencode` is missing. Parallels
-# setup/install-claude.sh.
+# setup/install-docker.sh / setup/install-node.sh.
 set -euo pipefail
 
 echo "=== NANOCLAW SETUP: INSTALL_OPENCODE ==="
