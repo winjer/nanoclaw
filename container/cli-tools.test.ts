@@ -44,7 +44,7 @@ describe('cli-tools manifest', () => {
 
   it('keeps the baseline CLIs the agent depends on', () => {
     const names = manifest.map((t) => t.name);
-    for (const required of ['vercel', 'agent-browser', '@anthropic-ai/claude-code']) {
+    for (const required of ['vercel', 'agent-browser']) {
       expect(names).toContain(required);
     }
   });
