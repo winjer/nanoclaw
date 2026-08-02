@@ -12,6 +12,7 @@ const imap = {
   fetch: vi.fn(),
   fetchOne: vi.fn(),
   messageMove: vi.fn(),
+  mailboxCreate: vi.fn(),
   messageFlagsAdd: vi.fn().mockResolvedValue(true),
   messageFlagsRemove: vi.fn().mockResolvedValue(true),
 };
@@ -178,6 +179,31 @@ describe('moveMessage', () => {
 
     const { moveMessage } = await import('./client.js');
     expect((await moveMessage('INBOX:7', 'Receipts')).handle).toBe('Receipts:unknown');
+  });
+});
+
+describe('createFolder', () => {
+  it('reports created:true for a new folder', async () => {
+    imap.mailboxCreate.mockResolvedValue({ path: 'Receipts', created: true });
+
+    const { createFolder } = await import('./client.js');
+    expect(await createFolder('Receipts')).toEqual({ path: 'Receipts', created: true });
+  });
+
+  it('reports created:false when the folder already existed, without throwing', async () => {
+    imap.mailboxCreate.mockResolvedValue({ path: 'Receipts', created: false });
+
+    const { createFolder } = await import('./client.js');
+    expect(await createFolder('Receipts')).toEqual({ path: 'Receipts', created: false });
+  });
+
+  it('passes nested paths straight through to mailboxCreate', async () => {
+    imap.mailboxCreate.mockResolvedValue({ path: 'Archive/Receipts', created: true });
+
+    const { createFolder } = await import('./client.js');
+    await createFolder('Archive/Receipts');
+
+    expect(imap.mailboxCreate).toHaveBeenCalledWith('Archive/Receipts');
   });
 });
 

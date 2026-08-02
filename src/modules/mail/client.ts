@@ -187,6 +187,13 @@ export async function moveMessage(handle: string, to: string): Promise<{ handle:
   });
 }
 
+export async function createFolder(path: string): Promise<{ path: string; created: boolean }> {
+  return withClient(async (client) => {
+    const res = await client.mailboxCreate(path);
+    return { path: res.path, created: res.created };
+  });
+}
+
 const FLAGS: Record<string, { flag: string; add: boolean }> = {
   seen: { flag: '\\Seen', add: true },
   unseen: { flag: '\\Seen', add: false },
