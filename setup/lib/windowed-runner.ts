@@ -11,7 +11,7 @@
  * ANSI cursor controls.
  *
  * Stall detection: a silence timer resets on every new line. When it hits
- * STALL_THRESHOLD_MS we pause the render, show `offerOpencodeAssist` with
+ * STALL_THRESHOLD_MS we pause the render, show `offerCodingAgentOnFailure` with
  * the step's raw log, and either resume (user said "keep waiting") or
  * let the step run its course while giving them the exit path.
  */
@@ -209,7 +209,7 @@ async function handleStall(
   );
 
   if (choice === 'help') {
-    // offerOpencodeAssist runs its own spinner and may propose a fix command.
+    // offerCodingAgentOnFailure runs its own spinner and may propose a fix command.
     // We don't attempt to restart the stalled build from here — if opencode
     // proposes a command the user accepts, they can retry setup afterwards.
     await offerCodingAgentOnFailure({

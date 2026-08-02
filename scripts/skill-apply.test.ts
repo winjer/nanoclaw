@@ -203,7 +203,7 @@ describe('json-merge directive', () => {
 });
 
 // append at:<marker>: insert before a dormant region's closing line.
-const MARKER_FILE = ['const STEPS = {', "  auth: () => import('./auth.js'),", '  // >>> nanoclaw:setup-steps', '  // <<< nanoclaw:setup-steps', '};', ''].join('\n');
+const MARKER_FILE = ['const STEPS = {', "  onecli: () => import('./onecli.js'),", '  // >>> nanoclaw:setup-steps', '  // <<< nanoclaw:setup-steps', '};', ''].join('\n');
 const APPEND_AT_SKILL = `# append-at demo
 
 ## Register a setup step

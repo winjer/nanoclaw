@@ -478,28 +478,6 @@ else
   log "OneCLI: skipped (no Docker)"
 fi
 
-# 3c. Anthropic credential — run the auth setup step if no credential found
-if grep -qE '^(ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN)=' .env 2>/dev/null; then
-  step_ok "Anthropic credential found in .env"
-  log "Anthropic credential: found in .env"
-elif [ "$ONECLI_OK" = "true" ]; then
-  step_info "Registering Anthropic credential…"
-  AUTH_LOG="$STEPS_DIR/3c-auth.log"
-  AUTH_ERR="$STEPS_DIR/3c-auth.err"
-  if pnpm exec tsx setup/index.ts --step auth > "$AUTH_LOG" 2>"$AUTH_ERR"; then
-    step_ok "Anthropic credential registered"
-    record_step "3c-auth" "success"
-    log "Anthropic credential: registered via auth step"
-  else
-    step_fail "Auth setup failed $(dim "(see $AUTH_LOG)")"
-    record_step "3c-auth" "failed"
-    log "Anthropic credential: FAILED"
-  fi
-else
-  step_info "No Anthropic credential $(dim "(OneCLI not available — add manually to .env)")"
-  log "Anthropic credential: skipped (no OneCLI)"
-fi
-
 # 3d. Copy container skills from v1 that v2 doesn't have
 V1_SKILLS_DIR="$V1_PATH/container/skills"
 V2_SKILLS_DIR="$PROJECT_ROOT/container/skills"
