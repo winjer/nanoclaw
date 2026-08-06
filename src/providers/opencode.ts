@@ -45,8 +45,21 @@ registerProviderContainerConfig('opencode', (ctx) => {
   const env: Record<string, string> = {
     XDG_DATA_HOME: '/opencode-xdg',
   };
-  const dotenv = readEnvFile(['OPENCODE_PROVIDER', 'OPENCODE_MODEL', 'OPENCODE_SMALL_MODEL', 'ANTHROPIC_BASE_URL']);
-  for (const key of ['OPENCODE_PROVIDER', 'OPENCODE_MODEL', 'OPENCODE_SMALL_MODEL'] as const) {
+  const dotenv = readEnvFile([
+    'OPENCODE_PROVIDER',
+    'OPENCODE_MODEL',
+    'OPENCODE_SMALL_MODEL',
+    'ANTHROPIC_BASE_URL',
+    'OPENCODE_USE_PROXY',
+    'OPENCODE_EXTRA_REQUEST_FIELDS',
+  ]);
+  for (const key of [
+    'OPENCODE_PROVIDER',
+    'OPENCODE_MODEL',
+    'OPENCODE_SMALL_MODEL',
+    'OPENCODE_USE_PROXY',
+    'OPENCODE_EXTRA_REQUEST_FIELDS',
+  ] as const) {
     if (dotenv[key]) env[key] = dotenv[key]!;
   }
 

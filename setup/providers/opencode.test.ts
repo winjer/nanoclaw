@@ -92,6 +92,7 @@ describe('opencode runAuth presets', () => {
     const env = readEnv();
     expect(env).toContain('OPENCODE_PROVIDER=zai-coding-plan');
     expect(env).toContain('ANTHROPIC_BASE_URL=https://api.z.ai/api/paas/v4');
+    expect(env).toContain('OPENCODE_USE_PROXY=1');
   });
 
   it('zai preset writes the four env lines and OneCLI authorization-bearer secret', async () => {
@@ -105,6 +106,7 @@ describe('opencode runAuth presets', () => {
     expect(env).toContain('OPENCODE_MODEL=zai-coding-plan/glm-5.2');
     expect(env).toContain('OPENCODE_SMALL_MODEL=zai-coding-plan/glm-5-turbo');
     expect(env).toContain('ANTHROPIC_BASE_URL=https://api.z.ai/api/paas/v4');
+    expect(env).toContain('OPENCODE_USE_PROXY=1');
 
     const args = lastSpawnArgs();
     expect(args[0]).toBe('secrets');
@@ -132,6 +134,7 @@ describe('opencode runAuth presets', () => {
     expect(env).toContain('OPENCODE_MODEL=opencode/big-pickle');
     expect(env).toContain('OPENCODE_SMALL_MODEL=opencode/big-pickle');
     expect(env).toContain('ANTHROPIC_BASE_URL=https://opencode.ai/zen/v1');
+    expect(env).toContain('OPENCODE_USE_PROXY=1');
 
     const args = lastSpawnArgs();
     expect(args[args.indexOf('--name') + 1]).toBe('OpenCode Zen');
@@ -151,6 +154,7 @@ describe('opencode runAuth presets', () => {
     expect(env).toContain('OPENCODE_MODEL=opencode-go/glm-5.2');
     expect(env).toContain('OPENCODE_SMALL_MODEL=opencode-go/glm-5.2');
     expect(env).toContain('ANTHROPIC_BASE_URL=https://opencode.ai/zen/go/v1');
+    expect(env).toContain('OPENCODE_USE_PROXY=1');
 
     const args = lastSpawnArgs();
     expect(args[args.indexOf('--name') + 1]).toBe('OpenCode Go');

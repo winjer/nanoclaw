@@ -110,6 +110,7 @@ async function runAuth(): Promise<void> {
   writeEnvLine('OPENCODE_MODEL', preset.model);
   writeEnvLine('OPENCODE_SMALL_MODEL', preset.smallModel);
   writeEnvLine('ANTHROPIC_BASE_URL', preset.baseUrl);
+  writeEnvLine('OPENCODE_USE_PROXY', '1');
 
   const result = spawnSync(
     'onecli',
@@ -138,7 +139,7 @@ async function runInstallCheck(): Promise<void> {
   const root = dirname(dirname(here)); // setup/providers → setup → repo root
   const providerFile = join(root, 'src', 'providers', 'opencode.ts');
   const barrel = join(root, 'src', 'providers', 'index.ts');
-  const dockerfile = join(root, 'container', 'Dockerfile');
+  const cliTools = join(root, 'container', 'cli-tools.json');
 
   if (!existsSync(providerFile)) {
     throw new Error('/add-opencode not applied: src/providers/opencode.ts missing');
@@ -146,8 +147,10 @@ async function runInstallCheck(): Promise<void> {
   if (!existsSync(barrel) || !readFileSync(barrel, 'utf-8').includes("import './opencode.js';")) {
     throw new Error("/add-opencode not applied: src/providers/index.ts missing `import './opencode.js';`");
   }
-  if (!existsSync(dockerfile) || !readFileSync(dockerfile, 'utf-8').includes('ARG OPENCODE_VERSION')) {
-    throw new Error("/add-opencode not applied: container/Dockerfile missing `ARG OPENCODE_VERSION`");
+  // opencode-ai installs via the cli-tools.json manifest (data-driven global
+  // pnpm install), not a Dockerfile ARG — see install-cli-tools.sh.
+  if (!existsSync(cliTools) || !readFileSync(cliTools, 'utf-8').includes('"opencode-ai"')) {
+    throw new Error("/add-opencode not applied: container/cli-tools.json missing `opencode-ai`");
   }
 }
 

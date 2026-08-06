@@ -150,12 +150,61 @@ Set model/provider strings in the form OpenCode expects (often `provider/model-i
 
 These variables are read **on the host** and passed into the container only when the effective provider is `opencode`. They do not switch the provider by themselves; the group still needs `provider` set to `opencode` (see [Select the provider](#select-the-provider) below).
 
-- `OPENCODE_PROVIDER` — OpenCode provider id, e.g. `openrouter`, `anthropic`, `deepseek`.
+- `OPENCODE_PROVIDER` — OpenCode provider id, e.g. `cortecs`, `openrouter`, `anthropic`, `deepseek`.
 - `OPENCODE_MODEL` — full model id in `provider/model` form, e.g. `deepseek/deepseek-chat`.
 - `OPENCODE_SMALL_MODEL` — optional second model for lighter tasks; defaults to `OPENCODE_MODEL` if unset.
-- `ANTHROPIC_BASE_URL` — **required for non-`anthropic` providers.** The opencode container provider passes this as the `baseURL` for the upstream provider config so requests route through OneCLI's credential proxy or directly to the provider's API. Set it to the provider's API base URL (e.g. `https://api.deepseek.com/v1`, `https://openrouter.ai/api/v1`).
+- `ANTHROPIC_BASE_URL` — optional. Overrides the provider's API base URL. Only needed for custom endpoints or when using the OneCLI proxy path (see below). Built-in providers (cortecs, deepseek, openrouter, etc.) resolve their base URL natively.
+- `OPENCODE_USE_PROXY` — set to `1` to use OneCLI's credential proxy for auth. See [Authentication modes](#authentication-modes) below.
 
-Credentials: register provider API keys in OneCLI with the matching `--host-pattern` (e.g. `api.deepseek.com`, `openrouter.ai`). OneCLI injects them via `HTTPS_PROXY` in the container — the key never lives in `.env` or the container environment.
+### Authentication modes
+
+Two modes, controlled by `OPENCODE_USE_PROXY` in `.env`:
+
+#### Native auth (default — recommended for built-in providers)
+
+OpenCode resolves credentials from `~/.local/share/opencode/auth.json`, which the host copies into each container at spawn time. Run `opencode /connect` on the host to add a provider's credentials (or `opencode auth login` for OAuth-based providers). Every built-in opencode provider (cortecs, deepseek, openrouter, z.ai, zen, go, etc.) works out of the box — no OneCLI secret needed.
+
+```env
+OPENCODE_PROVIDER=cortecs
+OPENCODE_MODEL=cortecs/glm-5.2
+OPENCODE_SMALL_MODEL=cortecs/glm-5.2
+```
+
+No `ANTHROPIC_BASE_URL` needed — opencode knows the provider's API endpoint.
+
+To add a new provider's credentials on the host:
+
+```bash
+opencode /connect    # interactive: select provider, paste API key
+```
+
+After adding credentials, restart the group so the fresh `auth.json` is copied in:
+
+```bash
+ncl groups restart --id <group-id>
+```
+
+#### OneCLI proxy (`OPENCODE_USE_PROXY=1`)
+
+For setups that store credentials in OneCLI's vault rather than auth.json. OneCLI injects real API keys via `HTTPS_PROXY` header rewriting — the key never lives in `.env` or the container environment. A placeholder `apiKey` is written into the opencode config so the provider isn't rejected for missing credentials; OneCLI replaces it in-flight.
+
+Requires `ANTHROPIC_BASE_URL` (so OneCLI can match the host pattern for credential injection).
+
+```env
+OPENCODE_PROVIDER=deepseek
+OPENCODE_MODEL=deepseek/deepseek-chat
+OPENCODE_SMALL_MODEL=deepseek/deepseek-chat
+ANTHROPIC_BASE_URL=https://api.deepseek.com/v1
+OPENCODE_USE_PROXY=1
+```
+
+Register the key in OneCLI with the matching `--host-pattern`:
+
+```bash
+onecli secrets create --name "DeepSeek" --type generic \
+  --value YOUR_KEY --host-pattern "api.deepseek.com" \
+  --header-name "Authorization" --value-format "Bearer {value}"
+```
 
 After adding a secret, **grant the agent access** — agents in `selective` mode only receive secrets they've been explicitly assigned:
 
@@ -169,41 +218,9 @@ onecli agents set-secrets --id "$AGENT_ID" --secret-ids "$MERGED"
 onecli agents secrets --id "$AGENT_ID"
 ```
 
-#### Example: DeepSeek
+#### Example: Anthropic (native auth)
 
-```env
-OPENCODE_PROVIDER=deepseek
-OPENCODE_MODEL=deepseek/deepseek-chat
-OPENCODE_SMALL_MODEL=deepseek/deepseek-chat
-ANTHROPIC_BASE_URL=https://api.deepseek.com/v1
-```
-
-Register the key:
-```bash
-onecli secrets create --name "DeepSeek" --type generic \
-  --value YOUR_KEY --host-pattern "api.deepseek.com" \
-  --header-name "Authorization" --value-format "Bearer {value}"
-```
-
-#### Example: OpenRouter
-
-```env
-OPENCODE_PROVIDER=openrouter
-OPENCODE_MODEL=openrouter/anthropic/claude-sonnet-4
-OPENCODE_SMALL_MODEL=openrouter/anthropic/claude-haiku-4.5
-ANTHROPIC_BASE_URL=https://openrouter.ai/api/v1
-```
-
-Register the key:
-```bash
-onecli secrets create --name "OpenRouter" --type generic \
-  --value YOUR_KEY --host-pattern "openrouter.ai" \
-  --header-name "Authorization" --value-format "Bearer {value}"
-```
-
-#### Example: Anthropic (no ANTHROPIC_BASE_URL needed)
-
-When `OPENCODE_PROVIDER` is `anthropic`, OpenCode uses normal Anthropic env inside the container — the proxy + placeholder key pattern is unchanged and `ANTHROPIC_BASE_URL` is not required.
+When `OPENCODE_PROVIDER` is `anthropic`, OpenCode uses normal Anthropic env inside the container — no `ANTHROPIC_BASE_URL` or `OPENCODE_USE_PROXY` needed.
 
 ```env
 OPENCODE_PROVIDER=anthropic
@@ -211,19 +228,18 @@ OPENCODE_MODEL=anthropic/claude-sonnet-4-20250514
 OPENCODE_SMALL_MODEL=anthropic/claude-haiku-4-5-20251001
 ```
 
-#### OpenCode Zen (`x-api-key`, not Bearer)
+#### Example: OpenCode Zen via OneCLI proxy (`x-api-key`, not Bearer)
 
-Zen's HTTP API (e.g. `POST …/zen/v1/messages`) expects the key in the **`x-api-key`** header. If OneCLI injects **`Authorization: Bearer …`** only, Zen often returns **401 / "Missing API key"** even though the gateway is working.
+Zen's HTTP API expects the key in the **`x-api-key`** header. If OneCLI injects **`Authorization: Bearer …`** only, Zen often returns **401 / "Missing API key"** even though the gateway is working.
 
 **Naming:** NanoClaw's **`provider: opencode`** (the `container.json` key, set via `ncl groups config update --provider opencode`) means "run the **OpenCode agent provider**." Separately, **`OPENCODE_PROVIDER=opencode`** in `.env` is OpenCode's **Zen provider id** inside the OpenCode config (see [Zen docs](https://opencode.ai/docs/zen/)).
-
-**Host `.env` (typical Zen shape):**
 
 ```env
 OPENCODE_PROVIDER=opencode
 OPENCODE_MODEL=opencode/big-pickle
 OPENCODE_SMALL_MODEL=opencode/big-pickle
 ANTHROPIC_BASE_URL=https://opencode.ai/zen/v1
+OPENCODE_USE_PROXY=1
 ```
 
 Use a real Zen model id from the docs; `big-pickle` is one example.

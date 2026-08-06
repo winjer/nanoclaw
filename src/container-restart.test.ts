@@ -24,8 +24,10 @@ vi.mock('./db/sessions.js', () => ({
 }));
 
 const mockWriteSessionMessage = vi.fn();
+const mockClearSessionState = vi.fn();
 vi.mock('./session-manager.js', () => ({
   writeSessionMessage: (...args: unknown[]) => mockWriteSessionMessage(...args),
+  clearSessionState: (...args: unknown[]) => mockClearSessionState(...args),
   openInboundDb: () => ({}),
 }));
 
@@ -170,5 +172,80 @@ describe('restartAgentGroupContainers', () => {
     mockGetSession.mockReturnValue(makeSession('s1', 'ag1'));
     onExit();
     expect(mockWakeContainer).toHaveBeenCalled();
+  });
+
+  // --- resetSessions option ---
+
+  it('clears stopped sessions immediately when resetSessions is true', () => {
+    mockGetSessionsByAgentGroup.mockReturnValue([
+      makeSession('s1', 'g1'), // running
+      makeSession('s2', 'g1'), // stopped
+    ]);
+    mockIsContainerRunning.mockImplementation((id) => id === 's1');
+
+    restartAgentGroupContainers('g1', 'test', undefined, { resetSessions: true });
+
+    // s2 is stopped → cleared immediately (before kill loop)
+    expect(mockClearSessionState).toHaveBeenCalledWith('g1', 's2');
+    // s1 is running → cleared in the onExit callback (after kill)
+    const onExit = mockKillContainer.mock.calls[0][2] as () => void;
+    expect(typeof onExit).toBe('function');
+    onExit();
+    expect(mockClearSessionState).toHaveBeenCalledWith('g1', 's1');
+  });
+
+  it('clears running sessions in onExit callback when resetSessions is true', () => {
+    mockGetSessionsByAgentGroup.mockReturnValue([makeSession('s1', 'g1')]);
+    mockIsContainerRunning.mockReturnValue(true);
+
+    restartAgentGroupContainers('g1', 'test', undefined, { resetSessions: true });
+
+    // onExit should be present (resetSessions triggers it even without wake message)
+    const onExit = mockKillContainer.mock.calls[0][2] as () => void;
+    expect(typeof onExit).toBe('function');
+    onExit();
+    expect(mockClearSessionState).toHaveBeenCalledWith('g1', 's1');
+  });
+
+  it('does not wake when resetSessions is true but no wake message and no pending', () => {
+    mockGetSessionsByAgentGroup.mockReturnValue([makeSession('s1', 'g1')]);
+    mockIsContainerRunning.mockReturnValue(true);
+    mockCountDueMessages.mockReturnValue(0);
+
+    restartAgentGroupContainers('g1', 'test', undefined, { resetSessions: true });
+
+    const onExit = mockKillContainer.mock.calls[0][2] as () => void;
+    onExit();
+    expect(mockClearSessionState).toHaveBeenCalledWith('g1', 's1');
+    expect(mockWakeContainer).not.toHaveBeenCalled();
+  });
+
+  it('does not clear sessions when resetSessions is not set', () => {
+    mockGetSessionsByAgentGroup.mockReturnValue([makeSession('s1', 'g1')]);
+    mockIsContainerRunning.mockReturnValue(true);
+
+    restartAgentGroupContainers('g1', 'test');
+
+    expect(mockClearSessionState).not.toHaveBeenCalled();
+  });
+
+  it('clears both running and stopped sessions when resetSessions is true', () => {
+    mockGetSessionsByAgentGroup.mockReturnValue([
+      makeSession('s1', 'g1'), // running
+      makeSession('s2', 'g1'), // stopped
+      makeSession('s3', 'g1', 'closed'), // non-active
+    ]);
+    mockIsContainerRunning.mockImplementation((id) => id === 's1');
+
+    restartAgentGroupContainers('g1', 'test', undefined, { resetSessions: true });
+
+    // s2 and s3 are not running → cleared immediately
+    expect(mockClearSessionState).toHaveBeenCalledWith('g1', 's2');
+    expect(mockClearSessionState).toHaveBeenCalledWith('g1', 's3');
+    // s1 is running → cleared in onExit
+    expect(mockClearSessionState).not.toHaveBeenCalledWith('g1', 's1');
+    const onExit = mockKillContainer.mock.calls[0][2] as () => void;
+    onExit();
+    expect(mockClearSessionState).toHaveBeenCalledWith('g1', 's1');
   });
 });

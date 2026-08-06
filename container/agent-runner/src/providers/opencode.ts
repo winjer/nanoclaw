@@ -98,6 +98,7 @@ function buildOpenCodeConfig(options: ProviderOptions): Record<string, unknown> 
   const model = process.env.OPENCODE_MODEL;
   const smallModel = process.env.OPENCODE_SMALL_MODEL;
   const proxyUrl = process.env.ANTHROPIC_BASE_URL;
+  const useProxy = process.env.OPENCODE_USE_PROXY === '1';
 
   const providerModelId = model ? model.replace(new RegExp(`^${provider}/`), '') : undefined;
   const providerSmallModelId = smallModel ? smallModel.replace(new RegExp(`^${provider}/`), '') : undefined;
@@ -105,12 +106,33 @@ function buildOpenCodeConfig(options: ProviderOptions): Record<string, unknown> 
     .filter(Boolean)
     .filter((mid, i, a) => a.indexOf(mid as string) === i);
 
+  // Build the provider block. Two auth modes:
+  //  - Native (default): opencode resolves credentials from auth.json (copied
+  //    from the host's ~/.local/share/opencode/auth.json). No apiKey is
+  //    injected — every built-in opencode provider (cortecs, deepseek, etc.)
+  //    works out of the box after `opencode /connect` on the host.
+  //  - Proxy (OPENCODE_USE_PROXY=1): OneCLI injects real credentials via
+  //    HTTPS_PROXY header rewriting. A placeholder apiKey is written into the
+  //    config so opencode doesn't reject the provider for missing credentials;
+  //    OneCLI replaces it in-flight. Requires ANTHROPIC_BASE_URL to point at
+  //    the provider's API so OneCLI can match the host pattern.
+  const providerOpts: Record<string, unknown> = {};
+  if (useProxy) providerOpts.apiKey = 'placeholder';
+  if (proxyUrl) providerOpts.baseURL = proxyUrl;
+  const extraFields = process.env.OPENCODE_EXTRA_REQUEST_FIELDS;
+  if (extraFields) {
+    try {
+      Object.assign(providerOpts, JSON.parse(extraFields));
+    } catch (e) {
+      console.error(`[opencode-provider] Failed to parse OPENCODE_EXTRA_REQUEST_FIELDS: ${e}`);
+    }
+  }
+
   const providerOptions: Record<string, unknown> =
-    provider === 'anthropic' || provider.startsWith('opencode') || provider === 'zai-coding-plan'
-      ? {}
-      : {
+    Object.keys(providerOpts).length > 0 || modelsToRegister.length > 0
+      ? {
           [provider]: {
-            options: { apiKey: 'placeholder', baseURL: proxyUrl },
+            ...(Object.keys(providerOpts).length > 0 ? { options: providerOpts } : {}),
             ...(modelsToRegister.length > 0
               ? {
                   models: Object.fromEntries(
@@ -119,7 +141,8 @@ function buildOpenCodeConfig(options: ProviderOptions): Record<string, unknown> 
                 }
               : {}),
           },
-        };
+        }
+      : {};
 
   const mcp = mcpServersToOpenCodeConfig(options.mcpServers);
 

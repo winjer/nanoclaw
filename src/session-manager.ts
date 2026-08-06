@@ -29,6 +29,7 @@ import {
   taskThreadId,
   updateSession,
 } from './db/sessions.js';
+import { hasTable } from './db/connection.js';
 import {
   ensureSchema,
   openInboundDb as openInboundDbRaw,
@@ -551,4 +552,45 @@ export function markContainerIdle(sessionId: string): void {
 /** Mark a container as stopped for a session. */
 export function markContainerStopped(sessionId: string): void {
   updateSession(sessionId, { container_status: 'stopped' });
+}
+
+/**
+ * Clear per-session provider state: continuation ids in outbound.db's
+ * session_state table, plus the opencode-xdg/ directory. Used by
+ * `ncl groups restart --reset-sessions` to give sessions a fresh start
+ * after a model/provider switch — stale continuations reference sessions
+ * built against the old config and produce "Model not found" errors.
+ *
+ * Safe to call when no container is running for this session. For running
+ * sessions, call from a killContainer onExit callback (after the process
+ * is dead, before wakeContainer spawns the next).
+ */
+export function clearSessionState(
+  agentGroupId: string,
+  sessionId: string,
+): { continuationsCleared: number; xdgRemoved: boolean } {
+  const dir = sessionDir(agentGroupId, sessionId);
+  let continuationsCleared = 0;
+
+  const obPath = outboundDbPath(agentGroupId, sessionId);
+  if (fs.existsSync(obPath)) {
+    const db = openOutboundDbRwRaw(obPath);
+    try {
+      if (hasTable(db, 'session_state')) {
+        const result = db.prepare("DELETE FROM session_state WHERE key LIKE 'continuation:%'").run();
+        continuationsCleared = result.changes;
+      }
+    } finally {
+      db.close();
+    }
+  }
+
+  const xdgDir = path.join(dir, 'opencode-xdg');
+  let xdgRemoved = false;
+  if (fs.existsSync(xdgDir)) {
+    fs.rmSync(xdgDir, { recursive: true, force: true });
+    xdgRemoved = true;
+  }
+
+  return { continuationsCleared, xdgRemoved };
 }

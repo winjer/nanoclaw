@@ -8,6 +8,7 @@
  * open call reverts to the readonly form.
  */
 import fs from 'fs';
+import path from 'path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,6 +18,7 @@ vi.mock('./config.js', async () => {
 });
 
 import {
+  clearSessionState,
   initSessionFolder,
   inboundDbPath,
   outboundDbPath,
@@ -174,5 +176,74 @@ describe('writeSessionMessage re-provisions a deleted session folder', () => {
     } finally {
       db.close();
     }
+  });
+});
+
+describe('clearSessionState', () => {
+  function insertContinuation(key: string, value: string): void {
+    const db = new Database(outboundDbPath(AG, SESS));
+    try {
+      db.prepare(
+        'INSERT OR REPLACE INTO session_state (key, value, updated_at) VALUES (?, ?, ?)',
+      ).run(key, value, new Date().toISOString());
+    } finally {
+      db.close();
+    }
+  }
+
+  function readContinuations(): Array<{ key: string; value: string }> {
+    const db = new Database(outboundDbPath(AG, SESS), { readonly: true });
+    try {
+      return db.prepare("SELECT key, value FROM session_state WHERE key LIKE 'continuation:%'").all() as Array<{
+        key: string;
+        value: string;
+      }>;
+    } finally {
+      db.close();
+    }
+  }
+
+  it('deletes continuation rows from session_state and removes opencode-xdg/', () => {
+    // Seed: two continuation rows (opencode + claude) and a non-continuation row.
+    insertContinuation('continuation:opencode', 'ses_abc123');
+    insertContinuation('continuation:claude', 'uuid-def');
+    const db = new Database(outboundDbPath(AG, SESS));
+    db.prepare(
+      'INSERT OR REPLACE INTO session_state (key, value, updated_at) VALUES (?, ?, ?)',
+    ).run('other:key', 'preserve-me', new Date().toISOString());
+    db.close();
+
+    // Seed: opencode-xdg directory with content.
+    const xdgDir = path.join(sessionDir(AG, SESS), 'opencode-xdg', 'opencode');
+    fs.mkdirSync(xdgDir, { recursive: true });
+    fs.writeFileSync(path.join(xdgDir, 'auth.json'), '{}');
+    expect(fs.existsSync(path.join(xdgDir, 'auth.json'))).toBe(true);
+
+    const result = clearSessionState(AG, SESS);
+
+    expect(result.continuationsCleared).toBe(2);
+    expect(result.xdgRemoved).toBe(true);
+    expect(readContinuations()).toEqual([]);
+    // Non-continuation state survives.
+    const db2 = new Database(outboundDbPath(AG, SESS), { readonly: true });
+    const other = db2.prepare("SELECT value FROM session_state WHERE key = 'other:key'").get() as
+      | { value: string }
+      | undefined;
+    db2.close();
+    expect(other?.value).toBe('preserve-me');
+    // opencode-xdg is gone.
+    expect(fs.existsSync(path.join(sessionDir(AG, SESS), 'opencode-xdg'))).toBe(false);
+  });
+
+  it('returns zero clears when no continuation rows exist', () => {
+    const result = clearSessionState(AG, SESS);
+    expect(result.continuationsCleared).toBe(0);
+    expect(result.xdgRemoved).toBe(false);
+  });
+
+  it('does not throw when outbound.db has no session_state table (missing file)', () => {
+    fs.rmSync(sessionDir(AG, SESS), { recursive: true, force: true });
+    expect(() => clearSessionState(AG, SESS)).not.toThrow();
+    expect(clearSessionState(AG, SESS).continuationsCleared).toBe(0);
   });
 });
