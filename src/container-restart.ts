@@ -26,9 +26,7 @@ export function restartAgentGroupContainers(
   const allSessions = resetSessions ? getSessionsByAgentGroup(agentGroupId) : [];
   const runningSessions = allSessions.length
     ? allSessions.filter((s) => s.status === 'active' && isContainerRunning(s.id))
-    : getSessionsByAgentGroup(agentGroupId).filter(
-        (s) => s.status === 'active' && isContainerRunning(s.id),
-      );
+    : getSessionsByAgentGroup(agentGroupId).filter((s) => s.status === 'active' && isContainerRunning(s.id));
 
   // Clear stopped sessions immediately — no container is writing to them.
   if (resetSessions) {

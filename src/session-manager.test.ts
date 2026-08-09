@@ -183,9 +183,11 @@ describe('clearSessionState', () => {
   function insertContinuation(key: string, value: string): void {
     const db = new Database(outboundDbPath(AG, SESS));
     try {
-      db.prepare(
-        'INSERT OR REPLACE INTO session_state (key, value, updated_at) VALUES (?, ?, ?)',
-      ).run(key, value, new Date().toISOString());
+      db.prepare('INSERT OR REPLACE INTO session_state (key, value, updated_at) VALUES (?, ?, ?)').run(
+        key,
+        value,
+        new Date().toISOString(),
+      );
     } finally {
       db.close();
     }
@@ -208,9 +210,11 @@ describe('clearSessionState', () => {
     insertContinuation('continuation:opencode', 'ses_abc123');
     insertContinuation('continuation:claude', 'uuid-def');
     const db = new Database(outboundDbPath(AG, SESS));
-    db.prepare(
-      'INSERT OR REPLACE INTO session_state (key, value, updated_at) VALUES (?, ?, ?)',
-    ).run('other:key', 'preserve-me', new Date().toISOString());
+    db.prepare('INSERT OR REPLACE INTO session_state (key, value, updated_at) VALUES (?, ?, ?)').run(
+      'other:key',
+      'preserve-me',
+      new Date().toISOString(),
+    );
     db.close();
 
     // Seed: opencode-xdg directory with content.
